@@ -15,7 +15,7 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
     private var previous: DocumentQuad? = null
     private var stableCount = 0
 
-    fun detect(y: ByteArray, width: Int, height: Int): Detection {
+    fun detect(y: ByteArray, width: Int, height: Int, rotationDegrees: Int = 0): Detection {
         require(width > 8 && height > 8 && y.size >= width * height)
         val stride = max(1, min(width, height) / 320)
         val rowEnergy = FloatArray(height)
@@ -39,11 +39,12 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
         val confidence = ((coverage - .12f) / .55f).coerceIn(0f,1f) *
             ((rowEnergy[top] + rowEnergy[bottom] + colEnergy[left] + colEnergy[right]) / (total / 12f)).coerceIn(0f,1f)
         if (coverage < .12f || confidence < .25f) return Detection(null, false, confidence)
+        val frame = FrameGeometry(width, height, rotationDegrees)
         val q = DocumentQuad(
-            NormalizedPoint(left.toFloat()/width, top.toFloat()/height),
-            NormalizedPoint(right.toFloat()/width, top.toFloat()/height),
-            NormalizedPoint(right.toFloat()/width, bottom.toFloat()/height),
-            NormalizedPoint(left.toFloat()/width, bottom.toFloat()/height), confidence)
+            frame.normalize(left, top),
+            frame.normalize(right, top),
+            frame.normalize(right, bottom),
+            frame.normalize(left, bottom), confidence)
         val old = previous
         stableCount = if (old != null && old.corners().zip(q.corners()).all { (a,b) ->
             abs(a.x-b.x) < .018f && abs(a.y-b.y) < .018f
