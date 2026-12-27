@@ -34,10 +34,10 @@ data class FrameGeometry(val width: Int, val height: Int, val rotationDegrees: I
     init { require(width > 0 && height > 0); require(rotationDegrees in setOf(0, 90, 180, 270)) }
     fun normalize(x: Int, y: Int): NormalizedPoint {
         val (rx, ry, rw, rh) = when (rotationDegrees) {
-            90 -> Triple(height - 1 - y, x, height, width)
-            180 -> Triple(width - 1 - x, height - 1 - y, width, height)
-            270 -> Triple(y, width - 1 - x, height, width)
-            else -> Triple(x, y, width, height)
+            90 -> intArrayOf(height - 1 - y, x, height, width)
+            180 -> intArrayOf(width - 1 - x, height - 1 - y, width, height)
+            270 -> intArrayOf(y, width - 1 - x, height, width)
+            else -> intArrayOf(x, y, width, height)
         }
         return NormalizedPoint((rx.toFloat() / (rw - 1).coerceAtLeast(1)).coerceIn(0f,1f),
             (ry.toFloat() / (rh - 1).coerceAtLeast(1)).coerceIn(0f,1f))
