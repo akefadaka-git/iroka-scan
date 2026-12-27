@@ -112,13 +112,13 @@ fun HomeScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("0", "Documents", Modifier.weight(1f))
-                MetricCard("0", "Pages", Modifier.weight(1f))
+                MetricCard("—", "Documents", Modifier.weight(1f))
+                MetricCard("—", "Pages", Modifier.weight(1f))
                 MetricCard("—", "OCR queue", Modifier.weight(1f))
             }
         }
         item {
-            SectionHeading("Recent documents", "Your saved work will appear here")
+            SectionHeading("Recent documents", "Live library data arrives with UI-02")
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.fillMaxWidth().padding(20.dp),
@@ -126,9 +126,9 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("▤", fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
-                    Text("No documents yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Document library is not connected yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Scan a page or import a file to begin building your library.",
+                        "Saved documents and recent activity will appear here when local indexing is implemented.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
