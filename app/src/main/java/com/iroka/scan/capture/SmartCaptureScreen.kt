@@ -45,7 +45,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var assessment by remember { mutableStateOf<FrameAssessment?>(null) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var captureBusy by remember { mutableStateOf(false) }
+    var captureBusy by remember { mutableStateOf(false) }\n    var retakePageId by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
         if (!it) onMessage("Camera permission is required to scan. You can enable it in Android Settings.")
@@ -157,7 +157,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                             captureBusy = false; onMessage("Capture failed: ${exception.message}")
                         }
                     })
-                }) { Text(if (captureBusy) "Saving…" else "Capture page") }
+                }) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake page" else "Capture page") }
                 OutlinedButton(onClick = { detector.reset(); detection = Detection(null,false,0f) }) { Text("Reset edges") }
             }
         }
@@ -167,7 +167,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
                     ElevatedCard {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Page ${index+1}")
+                            Text("Page ${index+1}")\n                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
                             Text("Rotation ${page.rotationDegrees}°", style = MaterialTheme.typography.labelSmall)
                             Row {
                                 TextButton(onClick = { session.rotate(page.id,90); pages=session.pages }) { Text("Rotate") }
