@@ -266,8 +266,8 @@ fun IrokaScanApp() {
                                 AppDestination.TOOLS -> ToolsScreen(onMessage = showMessage)
                                 AppDestination.VAULT -> VaultScreen(onMessage = showMessage)
                                 AppDestination.SETTINGS -> SettingsScreen(
-                                    themeChoice = themeChoice,
-                                    onThemeChoice = { themeChoice = it },
+                                    themeChoice = themeChoice.storedValue,
+                                    onThemeChoice = { value -> themeChoice = ThemeChoice.from(value) },
                                     onMessage = showMessage,
                                 )
                             }
