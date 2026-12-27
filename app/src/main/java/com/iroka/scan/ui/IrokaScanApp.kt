@@ -20,6 +20,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -150,7 +157,7 @@ fun IrokaScanApp() {
                         NavigationDrawerItem(
                             label = { Text(destination.label) },
                             selected = selected == destination,
-                            icon = { Text(destination.glyph, fontSize = 19.sp) },
+                            icon = { Icon(destination.icon, contentDescription = destination.description) },
                             onClick = { navigate(destination) },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         )
@@ -184,22 +191,22 @@ fun IrokaScanApp() {
                         },
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                Text("☰", fontSize = 22.sp)
+                                Icon(Icons.Outlined.Menu, contentDescription = "Open navigation menu")
                             }
                         },
                         actions = {
                             IconButton(onClick = { searchOpen = true }) {
-                                Text("⌕", fontSize = 25.sp)
+                                Icon(Icons.Outlined.Search, contentDescription = "Search")
                             }
                             IconButton(onClick = {
                                 showMessage("You are all caught up. Notifications will appear here.")
                             }) {
-                                Text("♧", fontSize = 19.sp)
+                                Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
                             }
                             IconButton(onClick = {
                                 dialogMessage = "Your profile and account controls will be available when account features are introduced. IROKA SCAN's core workspace is designed to work locally."
                             }) {
-                                Text("●", fontSize = 17.sp, color = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", tint = MaterialTheme.colorScheme.primary)
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -214,7 +221,7 @@ fun IrokaScanApp() {
                                 NavigationBarItem(
                                     selected = selected == destination,
                                     onClick = { navigate(destination) },
-                                    icon = { Text(destination.glyph, fontSize = 19.sp) },
+                                    icon = { Icon(destination.icon, contentDescription = destination.description) },
                                     label = { Text(destination.label, maxLines = 1) },
                                 )
                             }
@@ -226,7 +233,7 @@ fun IrokaScanApp() {
                     if (selected == AppDestination.HOME || selected == AppDestination.DOCUMENTS) {
                         ExtendedFloatingActionButton(
                             onClick = { navigate(AppDestination.SCAN) },
-                            icon = { Text("＋", fontSize = 20.sp) },
+                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                             text = { Text("Scan document") },
                         )
                     }
@@ -244,7 +251,7 @@ fun IrokaScanApp() {
                                     NavigationRailItem(
                                         selected = selected == destination,
                                         onClick = { navigate(destination) },
-                                        icon = { Text(destination.glyph, fontSize = 20.sp) },
+                                        icon = { Icon(destination.icon, contentDescription = destination.description) },
                                         label = { Text(destination.label) },
                                     )
                                 }
