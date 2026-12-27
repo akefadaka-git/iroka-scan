@@ -1,5 +1,6 @@
 package com.iroka.scan.ui
 
+import android.app.Activity
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -58,8 +59,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -73,6 +76,7 @@ import com.iroka.scan.ui.screens.SettingsScreen
 import com.iroka.scan.ui.screens.ToolsScreen
 import com.iroka.scan.ui.screens.VaultScreen
 import com.iroka.scan.ui.theme.IrokaScanTheme
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 
 private enum class ThemeChoice(val storedValue: String, val label: String) {
@@ -93,6 +97,7 @@ private const val THEME_KEY = "theme_choice"
 @Composable
 fun IrokaScanApp() {
     val context = LocalContext.current
+    val view = LocalView.current
     val preferences = remember {
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     }
@@ -110,6 +115,15 @@ fun IrokaScanApp() {
     }
 
     IrokaScanTheme(darkTheme = darkTheme) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+        }
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
