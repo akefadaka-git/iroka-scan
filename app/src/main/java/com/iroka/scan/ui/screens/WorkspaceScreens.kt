@@ -412,7 +412,7 @@ private fun QuickActionCard(title: String, subtitle: String, glyph: String, modi
 
 @Composable
 private fun ToolCard(title: String, subtitle: String, glyph: String, onClick: () -> Unit) {
-    ElevatedCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
