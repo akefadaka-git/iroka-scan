@@ -90,9 +90,15 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                     try {
                                         val plane = proxy.planes.firstOrNull()
                                         if (plane != null) {
-                                            val buffer = plane.buffer
-                                            val bytes = ByteArray(buffer.remaining()); buffer.get(bytes)
                                             val w = proxy.width; val h = proxy.height
+                                            val bytes = ByteArray(w * h)
+                                            val buffer = plane.buffer
+                                            val rowStride = plane.rowStride
+                                            val pixelStride = plane.pixelStride
+                                            for (row in 0 until h) for (col in 0 until w) {
+                                                val index = row * rowStride + col * pixelStride
+                                                if (index < buffer.limit()) bytes[row * w + col] = buffer.get(index)
+                                            }
                                             val result = detector.detect(bytes, w, h)
                                             val quality = FrameQualityAssessor.assess(bytes, w, h, result.confidence)
                                             android.os.Handler(android.os.Looper.getMainLooper()).post {
