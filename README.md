@@ -34,7 +34,7 @@ Modules will be introduced incrementally; this is the target structure, not a cl
 
 ## Current status
 
-Architecture baseline documented; Android application implementation has not started. No buildable APK or release exists yet.
+Architecture and roadmap are committed. The initial Kotlin/Jetpack Compose Android application shell, Gradle project configuration, unit-test scaffold, and Android CI workflow have been added. Build and CI validation are still pending; no APK or release has been accepted.
 
 - [Architecture](docs/architecture.md)
 - [Implementation roadmap](docs/roadmap.md)
