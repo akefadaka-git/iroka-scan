@@ -45,7 +45,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var assessment by remember { mutableStateOf<FrameAssessment?>(null) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var captureBusy by remember { mutableStateOf(false) }\n    var retakePageId by remember { mutableStateOf<String?>(null) }
+    var captureBusy by remember { mutableStateOf(false) }
+    var retakePageId by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
         if (!it) onMessage("Camera permission is required to scan. You can enable it in Android Settings.")
