@@ -44,6 +44,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var detection by remember { mutableStateOf(Detection(null, false, 0f)) }
     var assessment by remember { mutableStateOf<FrameAssessment?>(null) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var captureBusy by remember { mutableStateOf(false) }
     var retakePageId by remember { mutableStateOf<String?>(null) }
@@ -52,7 +53,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         if (!it) onMessage("Camera permission is required to scan. You can enable it in Android Settings.")
     }
 
-    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
+    DisposableEffect(Unit) { onDispose { cameraProvider?.unbindAll(); executor.shutdown() } }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -82,6 +83,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                             val providerFuture = ProcessCameraProvider.getInstance(ctx)
                             providerFuture.addListener({
                                 val provider = providerFuture.get()
+                                cameraProvider = provider
                                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
                                 val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
                                 val analysis = ImageAnalysis.Builder()
@@ -100,7 +102,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                                 val index = row * rowStride + col * pixelStride
                                                 if (index < buffer.limit()) bytes[row * w + col] = buffer.get(index)
                                             }
-                                            val result = detector.detect(bytes, w, h)
+                                            val result = detector.detect(bytes, w, h, proxy.imageInfo.rotationDegrees)
                                             val quality = FrameQualityAssessor.assess(bytes, w, h, result.confidence)
                                             android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                 detection = result; assessment = quality
