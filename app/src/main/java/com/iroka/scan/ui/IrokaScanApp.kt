@@ -70,7 +70,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import com.iroka.scan.ui.navigation.AppDestination
 import com.iroka.scan.ui.screens.DocumentsScreen
 import com.iroka.scan.ui.screens.HomeScreen
-import com.iroka.scan.ui.screens.ScanScreen
+import com.iroka.scan.capture.SmartCaptureScreen
 import com.iroka.scan.ui.screens.SettingsScreen
 import com.iroka.scan.ui.screens.ToolsScreen
 import com.iroka.scan.ui.screens.VaultScreen
@@ -278,7 +278,7 @@ fun IrokaScanApp() {
                                     onTools = { navigate(AppDestination.TOOLS) },
                                     onMessage = showMessage,
                                 )
-                                AppDestination.SCAN -> ScanScreen(onMessage = showMessage)
+                                AppDestination.SCAN -> SmartCaptureScreen(onMessage = showMessage)
                                 AppDestination.DOCUMENTS -> DocumentsScreen(
                                     onScan = { navigate(AppDestination.SCAN) },
                                     onMessage = showMessage,
