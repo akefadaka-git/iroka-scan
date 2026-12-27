@@ -173,7 +173,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     ElevatedCard {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Page ${index+1}")
-                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }\n                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
+                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
                             Text("Rotation ${page.rotationDegrees}°", style = MaterialTheme.typography.labelSmall)
                             Row {
                                 TextButton(onClick = { session.rotate(page.id,90); pages=session.pages }) { Text("Rotate") }
