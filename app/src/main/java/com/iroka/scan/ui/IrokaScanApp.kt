@@ -199,7 +199,7 @@ fun IrokaScanApp() {
                                 Icon(Icons.Outlined.Search, contentDescription = "Search")
                             }
                             IconButton(onClick = {
-                                showMessage("You are all caught up. Notifications will appear here.")
+                                showMessage("Notifications are not active in this UI-01 milestone.")
                             }) {
                                 Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
                             }
