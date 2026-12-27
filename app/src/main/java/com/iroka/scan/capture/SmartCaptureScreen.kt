@@ -142,7 +142,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 if (a.warnings.isNotEmpty()) Text("Review: ${a.warnings.joinToString()}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(Modifier.weight(1f), enabled = !captureBusy && imageCapture != null, onClick = {
+                Button(onClick = {
                     val capture = imageCapture ?: return@Button
                     captureBusy = true
                     val file = File(context.filesDir, "captures/scan-${System.currentTimeMillis()}.jpg")
@@ -151,13 +151,15 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
                         override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                             val page = CapturedPage(originalPath = file.absolutePath, geometry = detection.quad)
-                            session.add(page); pages = session.pages; captureBusy = false
+                            val target = retakePageId
+                            if (target != null) { session.retake(target, page); retakePageId = null } else session.add(page)
+                            pages = session.pages; captureBusy = false
                         }
                         override fun onError(exception: ImageCaptureException) {
                             captureBusy = false; onMessage("Capture failed: ${exception.message}")
                         }
                     })
-                }) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake page" else "Capture page") }
+                }, modifier = Modifier.weight(1f), enabled = !captureBusy && imageCapture != null) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake page" else "Capture page") }
                 OutlinedButton(onClick = { detector.reset(); detection = Detection(null,false,0f) }) { Text("Reset edges") }
             }
         }
@@ -167,7 +169,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
                     ElevatedCard {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Page ${index+1}")\n                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
+                            Text("Page ${index+1}")
+                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }\n                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
                             Text("Rotation ${page.rotationDegrees}°", style = MaterialTheme.typography.labelSmall)
                             Row {
                                 TextButton(onClick = { session.rotate(page.id,90); pages=session.pages }) { Text("Rotate") }
