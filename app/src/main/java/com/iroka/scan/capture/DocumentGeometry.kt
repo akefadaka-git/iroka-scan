@@ -2,7 +2,7 @@ package com.iroka.scan.capture
 
 import kotlin.math.hypot
 
-/** Coordinates are normalized to the unrotated source image: x/y in [0,1]. */
+/** Coordinates are normalized to the rotated source image: x/y in [0,1]. */
 data class NormalizedPoint(val x: Float, val y: Float) {
     init { require(x in 0f..1f && y in 0f..1f) }
 }
@@ -41,5 +41,33 @@ data class FrameGeometry(val width: Int, val height: Int, val rotationDegrees: I
         }
         return NormalizedPoint((rx.toFloat() / (rw - 1).coerceAtLeast(1)).coerceIn(0f,1f),
             (ry.toFloat() / (rh - 1).coerceAtLeast(1)).coerceIn(0f,1f))
+    }
+}
+
+data class PreviewPoint(val x: Float, val y: Float)
+
+/** Maps rotated source-image coordinates into PreviewView's FILL_CENTER viewport. */
+object PreviewCoordinateMapper {
+    fun map(
+        point: NormalizedPoint,
+        sourceWidth: Int,
+        sourceHeight: Int,
+        rotationDegrees: Int,
+        viewWidth: Float,
+        viewHeight: Float,
+    ): PreviewPoint {
+        require(sourceWidth > 0 && sourceHeight > 0 && viewWidth > 0f && viewHeight > 0f)
+        require(rotationDegrees in setOf(0, 90, 180, 270))
+        val rotatedWidth = if (rotationDegrees == 90 || rotationDegrees == 270) sourceHeight else sourceWidth
+        val rotatedHeight = if (rotationDegrees == 90 || rotationDegrees == 270) sourceWidth else sourceHeight
+        val scale = maxOf(viewWidth / rotatedWidth, viewHeight / rotatedHeight)
+        val renderedWidth = rotatedWidth * scale
+        val renderedHeight = rotatedHeight * scale
+        val offsetX = (viewWidth - renderedWidth) / 2f
+        val offsetY = (viewHeight - renderedHeight) / 2f
+        return PreviewPoint(
+            point.x * renderedWidth + offsetX,
+            point.y * renderedHeight + offsetY,
+        )
     }
 }
