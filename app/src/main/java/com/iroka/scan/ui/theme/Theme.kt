@@ -54,7 +54,7 @@ fun IrokaScanTheme(
             onBackground = Color(0xFFE8ECF4),
             surface = palette.darkSurface,
             onSurface = Color(0xFFE8ECF4),
-            surfaceVariant = palette.darkSurface.copy(red = (palette.darkSurface.red + 0.10f).coerceAtMost(1f)),
+            surfaceVariant = palette.darkSurface.copy(alpha = 0.94f),
             onSurfaceVariant = Color(0xFFB8C1D0),
             outline = Color(0xFF657286),
             error = Color(0xFFFFB4AB),
