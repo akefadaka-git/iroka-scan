@@ -1,57 +1,84 @@
 package com.iroka.scan.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val IrokaLightColors = lightColorScheme(
-    primary = Color(0xFF5546B8),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8E3FF),
-    onPrimaryContainer = Color(0xFF21145F),
-    secondary = Color(0xFF53627F),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCE3F7),
-    onSecondaryContainer = Color(0xFF17233B),
-    background = Color(0xFFF7F7FC),
-    onBackground = Color(0xFF191A22),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF191A22),
-    surfaceVariant = Color(0xFFECECF4),
-    onSurfaceVariant = Color(0xFF484957),
-    outline = Color(0xFF777889),
-    error = Color(0xFFBA1A1A),
+private data class ThemePalette(
+    val primary: Color,
+    val secondary: Color,
+    val accent: Color,
+    val lightBackground: Color,
+    val lightSurface: Color,
+    val darkBackground: Color,
+    val darkSurface: Color,
 )
 
-private val IrokaDarkColors = darkColorScheme(
-    primary = Color(0xFFC5B9FF),
-    onPrimary = Color(0xFF302477),
-    primaryContainer = Color(0xFF473B91),
-    onPrimaryContainer = Color(0xFFE8E3FF),
-    secondary = Color(0xFFBBC7E3),
-    onSecondary = Color(0xFF263247),
-    secondaryContainer = Color(0xFF3C4961),
-    onSecondaryContainer = Color(0xFFDCE3F7),
-    background = Color(0xFF11121A),
-    onBackground = Color(0xFFE5E1EC),
-    surface = Color(0xFF191A24),
-    onSurface = Color(0xFFE5E1EC),
-    surfaceVariant = Color(0xFF292A36),
-    onSurfaceVariant = Color(0xFFC5C4D2),
-    outline = Color(0xFF8F8EA0),
-    error = Color(0xFFFFB4AB),
+private val palettes = mapOf(
+    "light" to ThemePalette(Color(0xFF5145B5), Color(0xFF52617C), Color(0xFF0E9388), Color(0xFFF7F7FC), Color.White, Color(0xFF11121A), Color(0xFF191A24)),
+    "dark" to ThemePalette(Color(0xFFC5B9FF), Color(0xFFBBC7E3), Color(0xFF65D6C8), Color(0xFFF7F7FC), Color.White, Color(0xFF10121B), Color(0xFF191D2B)),
+    "neon" to ThemePalette(Color(0xFFB7FF35), Color(0xFF51E6FF), Color(0xFFFF4FD8), Color(0xFFF5F9F2), Color.White, Color(0xFF080D12), Color(0xFF101B24)),
+    "futuristic" to ThemePalette(Color(0xFF55D9FF), Color(0xFF9C8BFF), Color(0xFF58F0C2), Color(0xFFF1F6FC), Color.White, Color(0xFF080F1C), Color(0xFF111D30)),
+    "aurora" to ThemePalette(Color(0xFF8D7BFF), Color(0xFF45C9B4), Color(0xFFEC83D4), Color(0xFFF5F3FC), Color.White, Color(0xFF11101D), Color(0xFF1D1A30)),
+    "warm" to ThemePalette(Color(0xFFB65B36), Color(0xFF8A6848), Color(0xFFE0A34B), Color(0xFFFFF7EF), Color(0xFFFFFCF8), Color(0xFF1B1411), Color(0xFF2A1D18)),
+    "srgb" to ThemePalette(Color(0xFF315C86), Color(0xFF52616B), Color(0xFF397D69), Color(0xFFF4F6F7), Color.White, Color(0xFF14191D), Color(0xFF20282E)),
+    "system" to ThemePalette(Color(0xFF5546B8), Color(0xFF53627F), Color(0xFF25A99D), Color(0xFFF7F7FC), Color.White, Color(0xFF11121A), Color(0xFF191A24)),
 )
 
 @Composable
 fun IrokaScanTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeChoice: String = "system",
+    systemDarkTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) IrokaDarkColors else IrokaLightColors,
-        content = content,
-    )
+    val palette = palettes[themeChoice] ?: palettes.getValue("system")
+    val dark = when (themeChoice) {
+        "dark", "neon", "futuristic", "aurora" -> true
+        "light", "warm", "srgb" -> false
+        else -> systemDarkTheme
+    }
+    val colors = if (dark) {
+        darkColorScheme(
+            primary = if (themeChoice == "neon") palette.primary else palette.primary.copy(alpha = 0.96f),
+            onPrimary = Color(0xFF10151A),
+            primaryContainer = palette.primary.copy(alpha = 0.22f),
+            onPrimaryContainer = Color(0xFFF1F4FA),
+            secondary = palette.secondary,
+            onSecondary = Color(0xFF101820),
+            secondaryContainer = palette.secondary.copy(alpha = 0.20f),
+            onSecondaryContainer = Color(0xFFE7EDF5),
+            tertiary = palette.accent,
+            background = palette.darkBackground,
+            onBackground = Color(0xFFE8ECF4),
+            surface = palette.darkSurface,
+            onSurface = Color(0xFFE8ECF4),
+            surfaceVariant = palette.darkSurface.copy(red = (palette.darkSurface.red + 0.10f).coerceAtMost(1f)),
+            onSurfaceVariant = Color(0xFFB8C1D0),
+            outline = Color(0xFF657286),
+            error = Color(0xFFFFB4AB),
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.primary,
+            onPrimary = Color.White,
+            primaryContainer = palette.primary.copy(alpha = 0.13f),
+            onPrimaryContainer = Color(0xFF202435),
+            secondary = palette.secondary,
+            onSecondary = Color.White,
+            secondaryContainer = palette.secondary.copy(alpha = 0.13f),
+            onSecondaryContainer = Color(0xFF202A34),
+            tertiary = palette.accent,
+            background = palette.lightBackground,
+            onBackground = Color(0xFF1B2028),
+            surface = palette.lightSurface,
+            onSurface = Color(0xFF1B2028),
+            surfaceVariant = palette.secondary.copy(alpha = 0.09f),
+            onSurfaceVariant = Color(0xFF535D68),
+            outline = Color(0xFF7D8791),
+            error = Color(0xFFBA1A1A),
+        )
+    }
+    MaterialTheme(colorScheme = colors, content = content)
 }

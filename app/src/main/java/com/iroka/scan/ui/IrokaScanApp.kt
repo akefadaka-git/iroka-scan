@@ -81,7 +81,12 @@ import kotlinx.coroutines.launch
 private enum class ThemeChoice(val storedValue: String, val label: String) {
     SYSTEM("system", "System"),
     LIGHT("light", "Light"),
-    DARK("dark", "Dark");
+    DARK("dark", "Dark"),
+    NEON("neon", "Neon"),
+    FUTURISTIC("futuristic", "Futuristic"),
+    AURORA("aurora", "Aurora"),
+    WARM("warm", "Warm"),
+    SRGB("srgb", "sRGB Studio");
 
     companion object {
         fun from(value: String?): ThemeChoice =
@@ -113,7 +118,7 @@ fun IrokaScanApp() {
         ThemeChoice.DARK -> true
     }
 
-    IrokaScanTheme(darkTheme = darkTheme) {
+    IrokaScanTheme(themeChoice = themeChoice.storedValue, systemDarkTheme = darkTheme) {
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {

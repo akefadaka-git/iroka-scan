@@ -124,88 +124,55 @@ private fun BrandSplashScreen() {
 
 @Composable
 private fun WelcomeScreen(onContinue: () -> Unit) {
+    val steps = listOf(
+        Triple("A clearer way to scan", "Capture paper documents with a live boundary guide, quality checks, and automatic capture when the page is stable.", "▣"),
+        Triple("Review every page", "See the real saved photograph immediately, select pages by thumbnail, and manage the capture session before moving on.", "▤"),
+        Triple("Designed around your privacy", "Capture files remain on your device in this build. No remote document upload or AI processing is active.", "◇"),
+        Triple("Make the workspace yours", "Choose from Neon, Futuristic, Aurora, Warm, sRGB Studio, Light, Dark, or your system appearance in Settings.", "✧"),
+    )
+    var step by remember { mutableStateOf(0) }
+    val current = steps[step]
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("IROKA SCAN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Spacer(Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onContinue) { Text("Skip") }
+        }
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            BrandMark(Modifier.size(104.dp))
+            BrandMark(Modifier.size(94.dp))
+            Spacer(Modifier.height(24.dp))
+            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(88.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(current.third, fontSize = 38.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
             Spacer(Modifier.height(22.dp))
-            Text(
-                "Welcome to IROKA SCAN",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "A focused workspace for capturing, organizing, and understanding your documents — with privacy and offline use at its core.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(28.dp))
-            WelcomeFeature(
-                icon = { Icon(Icons.Outlined.OfflineBolt, contentDescription = null) },
-                title = "Offline-first by design",
-                description = "Core document workflows are designed to work on your device.",
-            )
-            WelcomeFeature(
-                icon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
-                title = "Your files stay under your control",
-                description = "No document upload or remote AI processing is active in this build.",
-            )
-            WelcomeFeature(
-                icon = { Icon(Icons.Outlined.Description, contentDescription = null) },
-                title = "One clear document workspace",
-                description = "Scanning, library, tools, and secure storage are introduced in stages.",
-            )
+            Text(current.first, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Text(
-                        "English interface is active. Amharic-first localization is planned; this welcome screen does not claim it is already available.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
+            Text(current.second, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(26.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                steps.indices.forEach { index ->
+                    Surface(
+                        modifier = Modifier.size(width = if (index == step) 28.dp else 8.dp, height = 8.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (index == step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ) {}
                 }
             }
         }
-        Button(
-            onClick = onContinue,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            Text("Enter my workspace", fontWeight = FontWeight.SemiBold)
+        Button(onClick = { if (step == steps.lastIndex) onContinue() else step++ }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
+            Text(if (step == steps.lastIndex) "Enter my workspace" else "Continue", fontWeight = FontWeight.SemiBold)
         }
-        Text(
-            "You can change the appearance later in Settings.",
-            modifier = Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        Text("You can revisit the full tutorial from Settings.", modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
