@@ -2,6 +2,8 @@ package com.iroka.scan.capture
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
@@ -15,6 +17,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -25,11 +28,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,6 +52,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     val autoCaptureFlag = remember { AtomicBoolean(true) }
     val autoCaptureGate = remember { AutoCaptureGate() }
     var pages by remember { mutableStateOf(session.pages) }
+    var selectedPageId by remember { mutableStateOf<String?>(null) }
+    var editorPageId by remember { mutableStateOf<String?>(null) }
     var hasPermission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var detection by remember { mutableStateOf(Detection(null, false, 0f)) }
     var assessment by remember { mutableStateOf<FrameAssessment?>(null) }
@@ -56,6 +65,9 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var captureBusy by remember { mutableStateOf(false) }
     var autoCaptureEnabled by remember { mutableStateOf(true) }
     var retakePageId by remember { mutableStateOf<String?>(null) }
+
+    val selectedPage = pages.firstOrNull { it.id == selectedPageId } ?: pages.lastOrNull()
+    val editorPage = pages.firstOrNull { it.id == editorPageId }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
@@ -78,8 +90,9 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     retakePageId = null
                 } else session.add(page)
                 pages = session.pages
+                selectedPageId = page.id
                 captureBusy = false
-                if (automatic) onMessage("Page captured automatically.")
+                if (automatic) onMessage("Page captured. Review the photograph below.")
             }
             override fun onError(exception: ImageCaptureException) {
                 captureBusy = false
@@ -94,6 +107,15 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             cameraProvider?.unbindAll()
             executor.shutdown()
         }
+    }
+
+    if (editorPage != null) {
+        PageEditorEntryScreen(
+            page = editorPage,
+            pageNumber = pages.indexOfFirst { it.id == editorPage.id } + 1,
+            onBack = { editorPageId = null },
+        )
+        return
     }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -113,7 +135,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 }
             }
         } else {
-            Box(Modifier.fillMaxWidth().weight(1f)) {
+            Box(Modifier.fillMaxWidth().weight(if (selectedPage == null) 1f else 0.58f)) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
@@ -228,20 +250,35 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 }) { Text("Reset edges") }
             }
         }
+
+        if (selectedPage != null) {
+            CapturedPagePreview(
+                page = selectedPage,
+                pageNumber = pages.indexOfFirst { it.id == selectedPage.id } + 1,
+                onEdit = { editorPageId = selectedPage.id },
+            )
+        }
+
         if (pages.isNotEmpty()) {
-            Text("Captured pages", style = MaterialTheme.typography.titleSmall)
+            Text("Pages · select a thumbnail to review", style = MaterialTheme.typography.titleSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
-                    ElevatedCard {
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Page ${index + 1}")
-                            TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
-                            Text("Rotation ${page.rotationDegrees}°", style = MaterialTheme.typography.labelSmall)
+                    ElevatedCard(onClick = { selectedPageId = page.id }) {
+                        Column(Modifier.width(92.dp).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            PageThumbnail(page = page, selected = selectedPage?.id == page.id)
+                            Text("Page ${index + 1}", style = MaterialTheme.typography.labelMedium)
+                            if (selectedPage?.id == page.id) Text("Selected", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                             Row {
-                                TextButton(onClick = { session.rotate(page.id, 90); pages = session.pages }) { Text("Rotate") }
-                                TextButton(onClick = { session.delete(page.id); pages = session.pages }) { Text("Delete") }
+                                TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
+                                TextButton(onClick = {
+                                    session.delete(page.id)
+                                    pages = session.pages
+                                    if (selectedPageId == page.id) selectedPageId = pages.lastOrNull()?.id
+                                    if (editorPageId == page.id) editorPageId = null
+                                }) { Text("Delete") }
                             }
                             Row {
+                                TextButton(onClick = { session.rotate(page.id, 90); pages = session.pages }) { Text("↻") }
                                 TextButton(enabled = index > 0, onClick = { session.move(index, index - 1); pages = session.pages }) { Text("←") }
                                 TextButton(enabled = index < pages.lastIndex, onClick = { session.move(index, index + 1); pages = session.pages }) { Text("→") }
                             }
@@ -250,5 +287,91 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CapturedPagePreview(page: CapturedPage, pageNumber: Int, onEdit: () -> Unit) {
+    val bitmap by rememberSampledBitmap(page.originalPath, 1800)
+    ElevatedCard(Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 280.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Captured page $pageNumber", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = onEdit) { Text("Open editor") }
+            }
+            Box(Modifier.fillMaxWidth().weight(1f, fill = false), contentAlignment = Alignment.Center) {
+                if (bitmap != null) {
+                    Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Full captured page $pageNumber",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp), contentScale = ContentScale.Fit)
+                } else {
+                    Text("Loading captured photograph…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Text("Original photograph · kept unchanged", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun PageThumbnail(page: CapturedPage, selected: Boolean) {
+    val bitmap by rememberSampledBitmap(page.originalPath, 240)
+    Surface(
+        modifier = Modifier.fillMaxWidth().height(82.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.small,
+        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (bitmap != null) {
+                Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = null,
+                    modifier = Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit)
+            } else Text("…", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun rememberSampledBitmap(path: String, maxDimension: Int): State<Bitmap?> {
+    return produceState<Bitmap?>(initialValue = null, key1 = path, key2 = maxDimension) {
+        value = withContext(Dispatchers.IO) {
+            decodeSampledBitmap(path, maxDimension)
+        }
+    }
+}
+
+private fun decodeSampledBitmap(path: String, maxDimension: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= maxDimension || bounds.outHeight / (sample * 2) >= maxDimension) {
+        sample *= 2
+    }
+    return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.RGB_565
+    })
+}
+
+@Composable
+private fun PageEditorEntryScreen(page: CapturedPage, pageNumber: Int, onBack: () -> Unit) {
+    val bitmap by rememberSampledBitmap(page.originalPath, 2200)
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("← Back to pages") }
+            Text("Page editor · Page $pageNumber", style = MaterialTheme.typography.titleLarge)
+        }
+        Text("Captured source preview", style = MaterialTheme.typography.titleSmall)
+        Surface(Modifier.fillMaxWidth().weight(1f), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
+            Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+                if (bitmap != null) {
+                    Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Page $pageNumber editor source",
+                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                } else Text("Loading captured photograph…")
+            }
+        }
+        Text("The original JPEG is read-only. Crop, corner adjustment, perspective correction and image enhancements are the next editing implementation step.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Return to page review") }
     }
 }
