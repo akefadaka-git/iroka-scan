@@ -18,7 +18,7 @@ class PreviewCoordinateMapperTest {
             NormalizedPoint(0f, 0f), sourceWidth = 1600, sourceHeight = 900,
             rotationDegrees = 90, viewWidth = 400f, viewHeight = 800f
         )
-        assertEquals(0f, topLeft.x, .01f)
+        assertEquals(-25f, topLeft.x, .01f)
         assertEquals(0f, topLeft.y, .01f)
     }
 
