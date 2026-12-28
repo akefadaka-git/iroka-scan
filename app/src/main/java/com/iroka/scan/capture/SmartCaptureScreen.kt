@@ -117,6 +117,10 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             page = editorPage,
             pageNumber = pages.indexOfFirst { it.id == editorPage.id } + 1,
             onBack = { editorPageId = null },
+            onRotate = { degrees ->
+                session.rotate(editorPage.id, degrees)
+                pages = session.pages
+            },
         )
         return
     }
