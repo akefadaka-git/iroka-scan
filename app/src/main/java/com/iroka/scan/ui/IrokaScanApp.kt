@@ -114,8 +114,8 @@ fun IrokaScanApp() {
 
     val darkTheme = when (themeChoice) {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
-        ThemeChoice.LIGHT -> false
-        ThemeChoice.DARK -> true
+        ThemeChoice.LIGHT, ThemeChoice.WARM, ThemeChoice.SRGB -> false
+        ThemeChoice.DARK, ThemeChoice.NEON, ThemeChoice.FUTURISTIC, ThemeChoice.AURORA -> true
     }
 
     IrokaScanTheme(themeChoice = themeChoice.storedValue, systemDarkTheme = darkTheme) {
