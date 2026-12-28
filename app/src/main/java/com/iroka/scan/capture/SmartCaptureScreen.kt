@@ -1,8 +1,9 @@
 package com.iroka.scan.capture
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,29 +32,71 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 @Composable
 fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val detector = remember { DocumentEdgeDetector() }
     val session = remember { MultiPageSession() }
+    val autoCaptureFlag = remember { AtomicBoolean(true) }
+    val autoCaptureLatched = remember { AtomicBoolean(false) }
+    val missingFrameCount = remember { AtomicInteger(0) }
     var pages by remember { mutableStateOf(session.pages) }
     var hasPermission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var detection by remember { mutableStateOf(Detection(null, false, 0f)) }
     var assessment by remember { mutableStateOf<FrameAssessment?>(null) }
-    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    var analysisWidth by remember { mutableIntStateOf(0) }
+    var analysisHeight by remember { mutableIntStateOf(0) }
+    var analysisRotation by remember { mutableIntStateOf(0) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var captureBusy by remember { mutableStateOf(false) }
+    var autoCaptureEnabled by remember { mutableStateOf(true) }
     var retakePageId by remember { mutableStateOf<String?>(null) }
+
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasPermission = it
         if (!it) onMessage("Camera permission is required to scan. You can enable it in Android Settings.")
     }
 
-    DisposableEffect(Unit) { onDispose { cameraProvider?.unbindAll(); executor.shutdown() } }
+    fun capturePage(capture: ImageCapture, automatic: Boolean) {
+        if (captureBusy) return
+        captureBusy = true
+        if (!automatic) autoCaptureLatched.set(true)
+        val file = File(context.filesDir, "captures/scan-${System.currentTimeMillis()}.jpg")
+        file.parentFile?.mkdirs()
+        val options = ImageCapture.OutputFileOptions.Builder(file).build()
+        capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
+            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                val page = CapturedPage(originalPath = file.absolutePath, geometry = detection.quad)
+                val target = retakePageId
+                if (target != null) {
+                    session.retake(target, page)
+                    retakePageId = null
+                } else session.add(page)
+                pages = session.pages
+                captureBusy = false
+                if (automatic) onMessage("Page captured automatically.")
+            }
+            override fun onError(exception: ImageCaptureException) {
+                captureBusy = false
+                autoCaptureLatched.set(false)
+                onMessage("Capture failed: ${exception.message}")
+            }
+        })
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            cameraProvider?.unbindAll()
+            executor.shutdown()
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -61,7 +104,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 Text("Smart document capture", style = MaterialTheme.typography.titleLarge)
                 Text("${pages.size} page(s) · Original captures preserved", style = MaterialTheme.typography.bodySmall)
             }
-            AssistChip(onClick = { onMessage("Auto-capture is confidence-gated. Use Capture manually whenever the boundary is uncertain.") }, label = { Text("Manual fallback") })
+            AssistChip(onClick = { onMessage("Manual capture remains available whenever automatic capture is disabled or the boundary is uncertain.") }, label = { Text("Manual fallback") })
         }
         if (!hasPermission) {
             Surface(Modifier.fillMaxWidth().weight(1f), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
@@ -79,7 +122,6 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                         PreviewView(ctx).also { view ->
                             view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                             view.scaleType = PreviewView.ScaleType.FILL_CENTER
-                            previewView = view
                             val providerFuture = ProcessCameraProvider.getInstance(ctx)
                             providerFuture.addListener({
                                 val provider = providerFuture.get()
@@ -93,77 +135,105 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                     try {
                                         val plane = proxy.planes.firstOrNull()
                                         if (plane != null) {
-                                            val w = proxy.width; val h = proxy.height
+                                            val w = proxy.width
+                                            val h = proxy.height
                                             val bytes = ByteArray(w * h)
                                             val buffer = plane.buffer
-                                            val rowStride = plane.rowStride
-                                            val pixelStride = plane.pixelStride
+                                            val base = buffer.position()
+                                            val limit = buffer.limit()
                                             for (row in 0 until h) for (col in 0 until w) {
-                                                val index = row * rowStride + col * pixelStride
-                                                if (index < buffer.limit()) bytes[row * w + col] = buffer.get(index)
+                                                val index = base + row * plane.rowStride + col * plane.pixelStride
+                                                if (index < limit) bytes[row * w + col] = buffer.get(index)
                                             }
-                                            val result = detector.detect(bytes, w, h, proxy.imageInfo.rotationDegrees)
+                                            val rotation = proxy.imageInfo.rotationDegrees
+                                            val result = detector.detect(bytes, w, h, rotation)
                                             val quality = FrameQualityAssessor.assess(bytes, w, h, result.confidence)
-                                            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                                detection = result; assessment = quality
+                                            if (result.quad == null) {
+                                                if (missingFrameCount.incrementAndGet() >= 8) autoCaptureLatched.set(false)
+                                            } else missingFrameCount.set(0)
+                                            mainHandler.post {
+                                                analysisWidth = w
+                                                analysisHeight = h
+                                                analysisRotation = rotation
+                                                detection = result
+                                                assessment = quality
+                                                if (autoCaptureFlag.get() && result.stable && quality.isAcceptable &&
+                                                    !captureBusy && autoCaptureLatched.compareAndSet(false, true)) {
+                                                    capturePage(capture, automatic = true)
+                                                }
                                             }
                                         }
-                                    } catch (_: Exception) { /* drop malformed frames; preview remains available */ }
-                                    finally { proxy.close() }
+                                    } catch (_: Exception) {
+                                        // Drop malformed analysis frames; the camera preview and manual capture remain available.
+                                    } finally {
+                                        proxy.close()
+                                    }
                                 }
                                 try {
                                     provider.unbindAll()
                                     provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
                                     imageCapture = capture
-                                } catch (e: Exception) { onMessage("Unable to start camera: ${e.message ?: "camera unavailable"}") }
+                                } catch (e: Exception) {
+                                    onMessage("Unable to start camera: ${e.message ?: "camera unavailable"}")
+                                }
                             }, ContextCompat.getMainExecutor(ctx))
                         }
                     }
                 )
                 Canvas(Modifier.fillMaxSize()) {
                     val q = detection.quad
-                    if (q != null) {
+                    if (q != null && analysisWidth > 0 && analysisHeight > 0) {
+                        fun point(p: NormalizedPoint): Offset {
+                            val mapped = PreviewCoordinateMapper.map(
+                                p, analysisWidth, analysisHeight, analysisRotation, size.width, size.height
+                            )
+                            return Offset(mapped.x, mapped.y)
+                        }
                         val path = Path().apply {
-                            moveTo(q.topLeft.x * size.width, q.topLeft.y * size.height)
-                            lineTo(q.topRight.x * size.width, q.topRight.y * size.height)
-                            lineTo(q.bottomRight.x * size.width, q.bottomRight.y * size.height)
-                            lineTo(q.bottomLeft.x * size.width, q.bottomLeft.y * size.height)
+                            moveTo(point(q.topLeft).x, point(q.topLeft).y)
+                            lineTo(point(q.topRight).x, point(q.topRight).y)
+                            lineTo(point(q.bottomRight).x, point(q.bottomRight).y)
+                            lineTo(point(q.bottomLeft).x, point(q.bottomLeft).y)
                             close()
                         }
-                        drawPath(path, if (detection.stable) Color(0xFF42D392) else Color(0xFFFFC857), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
+                        drawPath(path, if (detection.stable) Color(0xFF42D392) else Color(0xFFFFC857),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
                     }
                 }
                 Surface(Modifier.align(Alignment.TopCenter).padding(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .88f), shape = MaterialTheme.shapes.medium) {
                     Text(
-                        when { detection.stable -> "Document boundary stable"; detection.quad != null -> "Hold steady…"; else -> "Find the page edges · capture manually if needed" },
+                        when {
+                            detection.stable && assessment?.isAcceptable == true -> if (autoCaptureEnabled) "Ready · capturing automatically" else "Document stable · ready"
+                            detection.quad != null -> "Document found · hold steady"
+                            else -> "Searching for page edges…"
+                        },
                         Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium
                     )
                 }
             }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Automatic capture", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Switch(checked = autoCaptureEnabled, onCheckedChange = {
+                    autoCaptureEnabled = it
+                    autoCaptureFlag.set(it)
+                    if (!it) autoCaptureLatched.set(false)
+                })
+            }
             assessment?.let { a ->
-                Text("Quality · sharpness ${(a.sharpness*100).toInt()}% · glare ${(a.glareRatio*100).toInt()}% · exposure ${(a.meanExposure*100).toInt()}%")
+                Text("Quality · sharpness ${(a.sharpness * 100).toInt()}% · glare ${(a.glareRatio * 100).toInt()}% · exposure ${(a.meanExposure * 100).toInt()}%")
                 if (a.warnings.isNotEmpty()) Text("Review: ${a.warnings.joinToString()}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = {
-                    val capture = imageCapture ?: return@Button
-                    captureBusy = true
-                    val file = File(context.filesDir, "captures/scan-${System.currentTimeMillis()}.jpg")
-                    file.parentFile?.mkdirs()
-                    val options = ImageCapture.OutputFileOptions.Builder(file).build()
-                    capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
-                        override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                            val page = CapturedPage(originalPath = file.absolutePath, geometry = detection.quad)
-                            val target = retakePageId
-                            if (target != null) { session.retake(target, page); retakePageId = null } else session.add(page)
-                            pages = session.pages; captureBusy = false
-                        }
-                        override fun onError(exception: ImageCaptureException) {
-                            captureBusy = false; onMessage("Capture failed: ${exception.message}")
-                        }
-                    })
-                }, modifier = Modifier.weight(1f), enabled = !captureBusy && imageCapture != null) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake page" else "Capture page") }
-                OutlinedButton(onClick = { detector.reset(); detection = Detection(null,false,0f) }) { Text("Reset edges") }
+                Button(onClick = { imageCapture?.let { capturePage(it, automatic = false) } },
+                    modifier = Modifier.weight(1f), enabled = !captureBusy && imageCapture != null) {
+                    Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake page" else "Capture page")
+                }
+                OutlinedButton(onClick = {
+                    detector.reset()
+                    autoCaptureLatched.set(false)
+                    missingFrameCount.set(0)
+                    detection = Detection(null, false, 0f)
+                }) { Text("Reset edges") }
             }
         }
         if (pages.isNotEmpty()) {
@@ -172,16 +242,16 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
                     ElevatedCard {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Page ${index+1}")
+                            Text("Page ${index + 1}")
                             TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
                             Text("Rotation ${page.rotationDegrees}°", style = MaterialTheme.typography.labelSmall)
                             Row {
-                                TextButton(onClick = { session.rotate(page.id,90); pages=session.pages }) { Text("Rotate") }
-                                TextButton(onClick = { session.delete(page.id); pages=session.pages }) { Text("Delete") }
+                                TextButton(onClick = { session.rotate(page.id, 90); pages = session.pages }) { Text("Rotate") }
+                                TextButton(onClick = { session.delete(page.id); pages = session.pages }) { Text("Delete") }
                             }
                             Row {
-                                TextButton(enabled = index > 0, onClick = { session.move(index,index-1); pages=session.pages }) { Text("←") }
-                                TextButton(enabled = index < pages.lastIndex, onClick = { session.move(index,index+1); pages=session.pages }) { Text("→") }
+                                TextButton(enabled = index > 0, onClick = { session.move(index, index - 1); pages = session.pages }) { Text("←") }
+                                TextButton(enabled = index < pages.lastIndex, onClick = { session.move(index, index + 1); pages = session.pages }) { Text("→") }
                             }
                         }
                     }
