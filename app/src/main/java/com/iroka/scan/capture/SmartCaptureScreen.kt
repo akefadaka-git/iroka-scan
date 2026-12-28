@@ -9,6 +9,7 @@ import android.os.Looper
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -68,6 +69,12 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var captureBusy by remember { mutableStateOf(false) }
     var autoCaptureEnabled by remember { mutableStateOf(true) }
     var retakePageId by remember { mutableStateOf<String?>(null) }
+    var pendingPage by remember { mutableStateOf<CapturedPage?>(null) }
+    var pendingRetakeTarget by remember { mutableStateOf<String?>(null) }
+    var showPostApprovalActions by remember { mutableStateOf(false) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var flashAvailable by remember { mutableStateOf(false) }
+    var flashEnabled by remember { mutableStateOf(false) }
 
     val selectedPage = pages.firstOrNull { it.id == selectedPageId } ?: pages.lastOrNull()
     val editorPage = pages.firstOrNull { it.id == editorPageId }
@@ -76,9 +83,28 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         hasPermission = it
         if (!it) onMessage("Camera permission is required to scan. You can enable it in Android Settings.")
     }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val file = File(context.filesDir, "captures/import-${System.currentTimeMillis()}.img")
+                file.parentFile?.mkdirs()
+                val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                } ?: 0L
+                if (copied > 0L) {
+                    pendingPage = CapturedPage(originalPath = file.absolutePath, geometry = null)
+                    pendingRetakeTarget = null
+                    showPostApprovalActions = false
+                    onMessage("Image imported. Review it before adding it to the document.")
+                } else onMessage("The selected image could not be read.")
+            } catch (error: Exception) {
+                onMessage("Image import failed: ${error.message ?: "unable to read image"}")
+            }
+        }
+    }
 
     fun capturePage(capture: ImageCapture, automatic: Boolean) {
-        if (captureBusy) return
+        if (captureBusy || pendingPage != null) return
         captureBusy = true
         if (!automatic) autoCaptureGate.markCaptured()
         val file = File(context.filesDir, "captures/scan-${System.currentTimeMillis()}.jpg")
@@ -87,15 +113,12 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                 val page = CapturedPage(originalPath = file.absolutePath, geometry = detection.quad)
-                val target = retakePageId
-                if (target != null) {
-                    session.retake(target, page)
-                    retakePageId = null
-                } else session.add(page)
-                pages = session.pages
-                selectedPageId = if (target != null && pages.any { it.id == target }) target else page.id
+                pendingPage = page
+                pendingRetakeTarget = retakePageId
+                retakePageId = null
                 captureBusy = false
-                if (automatic) onMessage("Page captured. Review the photograph below.")
+                showPostApprovalActions = false
+                onMessage(if (automatic) "Automatically captured. Review the photograph, then approve or retake." else "Photo captured. Review it, then approve or retake.")
             }
             override fun onError(exception: ImageCaptureException) {
                 captureBusy = false
@@ -103,6 +126,27 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 onMessage("Capture failed: ${exception.message}")
             }
         })
+    }
+
+    fun approvePendingPage() {
+        val page = pendingPage ?: return
+        val target = pendingRetakeTarget
+        if (target != null) session.retake(target, page) else session.add(page)
+        pages = session.pages
+        selectedPageId = if (target != null && pages.any { it.id == target }) target else page.id
+        pendingPage = null
+        pendingRetakeTarget = null
+        showPostApprovalActions = true
+        detector.reset()
+        autoCaptureGate.reset()
+    }
+
+    fun beginNextPage() {
+        showPostApprovalActions = false
+        detector.reset()
+        autoCaptureGate.reset()
+        detection = Detection(null, false, 0f)
+        assessment = null
     }
 
     DisposableEffect(Unit) {
@@ -142,6 +186,24 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 }
             }
         } else {
+            if (pendingPage != null) {
+                PendingPageReview(
+                    page = pendingPage!!,
+                    pageNumber = pages.size + if (pendingRetakeTarget == null) 1 else 0,
+                    onApprove = { approvePendingPage() },
+                    onRetake = {
+                        val target = pendingRetakeTarget
+                        pendingPage?.let { File(it.originalPath).delete() }
+                        pendingPage = null
+                        pendingRetakeTarget = null
+                        retakePageId = target
+                        showPostApprovalActions = false
+                        detector.reset()
+                        autoCaptureGate.reset()
+                        onMessage("Ready to retake. Frame the page and capture again.")
+                    },
+                )
+            } else {
             Box(Modifier.fillMaxWidth().height(if (selectedPage == null) 420.dp else 300.dp)) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -181,7 +243,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                                 analysisRotation = rotation
                                                 detection = result
                                                 assessment = quality
-                                                if (!captureBusy && autoCaptureGate.shouldCapture(result, quality.isAcceptable, autoCaptureFlag.get())) {
+                                                if (pendingPage == null && !showPostApprovalActions && !captureBusy && autoCaptureGate.shouldCapture(result, quality.isAcceptable, autoCaptureFlag.get())) {
                                                     capturePage(capture, automatic = true)
                                                 }
                                             }
@@ -194,7 +256,10 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                 }
                                 try {
                                     provider.unbindAll()
-                                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
+                                    val boundCamera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
+                                    camera = boundCamera
+                                    flashAvailable = boundCamera.cameraInfo.hasFlashUnit()
+                                    if (!flashAvailable) flashEnabled = false
                                     imageCapture = capture
                                 } catch (e: Exception) {
                                     onMessage("Unable to start camera: ${e.message ?: "camera unavailable"}")
@@ -246,15 +311,45 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 if (a.warnings.isNotEmpty()) Text("Review: ${a.warnings.joinToString()}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { imageCapture?.let { capturePage(it, automatic = false) } },
-                    modifier = Modifier.weight(1f), enabled = !captureBusy && imageCapture != null) {
-                    Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake page" else "Capture page")
+                Button(onClick = {
+                    val activeCapture = imageCapture
+                    if (activeCapture == null) onMessage("Camera is still starting. Wait for the preview, then try again.")
+                    else capturePage(activeCapture, automatic = false)
+                }, modifier = Modifier.weight(1f), enabled = !captureBusy && imageCapture != null && pendingPage == null) {
+                    Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake" else "Capture")
                 }
+                OutlinedButton(onClick = { importLauncher.launch("image/*") }, enabled = pendingPage == null && !captureBusy) { Text("Import image") }
+                OutlinedButton(onClick = {
+                    if (!flashAvailable) onMessage("This camera does not report flash/torch support.")
+                    else {
+                        val next = !flashEnabled
+                        try {
+                            camera?.cameraControl?.enableTorch(next)
+                            flashEnabled = next
+                        } catch (error: Exception) {
+                            onMessage("Flashlight could not be changed: ${error.message ?: "camera control unavailable"}")
+                        }
+                    }
+                }, enabled = flashAvailable) { Text(if (flashEnabled) "Flash on" else "Flash off") }
                 OutlinedButton(onClick = {
                     detector.reset()
                     autoCaptureGate.reset()
                     detection = Detection(null, false, 0f)
-                }) { Text("Reset edges") }
+                }) { Text("Reset") }
+            }
+            }
+        }
+
+        if (showPostApprovalActions && selectedPage != null) {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Page ${pages.indexOfFirst { it.id == selectedPage.id } + 1} approved", style = MaterialTheme.typography.titleMedium)
+                    Text("${pages.size} page(s) in this document. Add another page or finish editing.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { beginNextPage() }, modifier = Modifier.weight(1f)) { Text("Add more pages") }
+                        Button(onClick = { editorPageId = selectedPage.id; showPostApprovalActions = false }, modifier = Modifier.weight(1f)) { Text("Finish & edit") }
+                    }
+                }
             }
         }
 
