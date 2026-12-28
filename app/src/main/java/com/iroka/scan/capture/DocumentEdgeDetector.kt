@@ -112,7 +112,7 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
         }
         val candidate = best ?: return miss()
         val q = candidate.points
-        val frame = FrameGeometry(sw, sh, rotationDegrees)
+        val frame = FrameGeometry(width, height, rotationDegrees)
         val quad = DocumentQuad(
             frame.normalize((q[0].x * scale).toInt(), (q[0].y * scale).toInt()),
             frame.normalize((q[1].x * scale).toInt(), (q[1].y * scale).toInt()),
