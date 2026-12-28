@@ -33,7 +33,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 @Composable
 fun SmartCaptureScreen(onMessage: (String) -> Unit) {
@@ -44,8 +43,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     val detector = remember { DocumentEdgeDetector() }
     val session = remember { MultiPageSession() }
     val autoCaptureFlag = remember { AtomicBoolean(true) }
-    val autoCaptureLatched = remember { AtomicBoolean(false) }
-    val missingFrameCount = remember { AtomicInteger(0) }
+    val autoCaptureGate = remember { AutoCaptureGate() }
     var pages by remember { mutableStateOf(session.pages) }
     var hasPermission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var detection by remember { mutableStateOf(Detection(null, false, 0f)) }
@@ -67,7 +65,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     fun capturePage(capture: ImageCapture, automatic: Boolean) {
         if (captureBusy) return
         captureBusy = true
-        if (!automatic) autoCaptureLatched.set(true)
+        if (!automatic) autoCaptureGate.markCaptured()
         val file = File(context.filesDir, "captures/scan-${System.currentTimeMillis()}.jpg")
         file.parentFile?.mkdirs()
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
@@ -85,7 +83,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             }
             override fun onError(exception: ImageCaptureException) {
                 captureBusy = false
-                autoCaptureLatched.set(false)
+                autoCaptureGate.captureFailed()
                 onMessage("Capture failed: ${exception.message}")
             }
         })
@@ -148,17 +146,13 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                             val rotation = proxy.imageInfo.rotationDegrees
                                             val result = detector.detect(bytes, w, h, rotation)
                                             val quality = FrameQualityAssessor.assess(bytes, w, h, result.confidence)
-                                            if (result.quad == null) {
-                                                if (missingFrameCount.incrementAndGet() >= 8) autoCaptureLatched.set(false)
-                                            } else missingFrameCount.set(0)
                                             mainHandler.post {
                                                 analysisWidth = w
                                                 analysisHeight = h
                                                 analysisRotation = rotation
                                                 detection = result
                                                 assessment = quality
-                                                if (autoCaptureFlag.get() && result.stable && quality.isAcceptable &&
-                                                    !captureBusy && autoCaptureLatched.compareAndSet(false, true)) {
+                                                if (!captureBusy && autoCaptureGate.shouldCapture(result, quality.isAcceptable, autoCaptureFlag.get())) {
                                                     capturePage(capture, automatic = true)
                                                 }
                                             }
@@ -216,7 +210,6 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 Switch(checked = autoCaptureEnabled, onCheckedChange = {
                     autoCaptureEnabled = it
                     autoCaptureFlag.set(it)
-                    if (!it) autoCaptureLatched.set(false)
                 })
             }
             assessment?.let { a ->
@@ -230,8 +223,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 }
                 OutlinedButton(onClick = {
                     detector.reset()
-                    autoCaptureLatched.set(false)
-                    missingFrameCount.set(0)
+                    autoCaptureGate.reset()
                     detection = Detection(null, false, 0f)
                 }) { Text("Reset edges") }
             }
