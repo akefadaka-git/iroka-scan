@@ -183,6 +183,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     Text("Camera access is off", style = MaterialTheme.typography.titleMedium)
                     Text("IROKA SCAN only uses the camera while this capture screen is open.", style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                    OutlinedButton(onClick = { importLauncher.launch("image/*") }) { Text("Import image instead") }
                 }
             }
         } else {
@@ -393,6 +394,62 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
 }
 
 @Composable
+
+@Composable
+private fun PendingPageReview(
+    page: CapturedPage,
+    pageNumber: Int,
+    onApprove: () -> Unit,
+    onRetake: () -> Unit,
+) {
+    val bitmap by rememberSampledBitmap(page.originalPath, 2200)
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Review captured image", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (pageNumber > 0) "Proposed page $pageNumber · Not added yet" else "Imported image · Not added yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                AssistChip(onClick = {}, label = { Text("Pending approval") })
+            }
+            Surface(
+                Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 520.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap!!.asImageBitmap(),
+                            contentDescription = "Captured page awaiting approval",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 490.dp),
+                            contentScale = ContentScale.Fit,
+                        )
+                    } else {
+                        Text("Loading original photograph…", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            Text(
+                "The original image stays unchanged. Approve it to add exactly one page, or retake it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f)) { Text("Retake") }
+                Button(onClick = onApprove, modifier = Modifier.weight(1f), enabled = bitmap != null) { Text("Approve page") }
+            }
+        }
+    }
+}
+
 private fun CapturedPagePreview(page: CapturedPage, pageNumber: Int, onEdit: () -> Unit) {
     val bitmap by rememberSampledBitmap(page.originalPath, 1800)
     ElevatedCard(Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 280.dp)) {

@@ -228,12 +228,31 @@ fun BrandMark(modifier: Modifier = Modifier) {
             start = Offset(0f, 0f),
             end = Offset(size.width, size.height),
         )
+        // Layered extrusion and a bright bevel create a dimensional, app-native 3D mark.
         drawRoundRect(
-            brush = gradient,
+            color = Color(0xFF050B16).copy(alpha = 0.62f),
+            topLeft = Offset(inset + strokeWidth * 0.95f, inset + strokeWidth * 1.15f),
+            size = frameSize,
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
+            style = Stroke(width = strokeWidth * 1.65f),
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFB7AFFF), Color(0xFF6C5CE7), Color(0xFF147F89)),
+                start = Offset(inset, inset),
+                end = Offset(size.width, size.height),
+            ),
             topLeft = Offset(inset, inset),
             size = frameSize,
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
-            style = Stroke(width = strokeWidth),
+            style = Stroke(width = strokeWidth * 1.28f),
+        )
+        drawRoundRect(
+            brush = gradient,
+            topLeft = Offset(inset - strokeWidth * 0.12f, inset - strokeWidth * 0.12f),
+            size = frameSize,
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
+            style = Stroke(width = strokeWidth * 0.72f),
         )
         val document = Path().apply {
             moveTo(size.width * 0.36f, size.height * 0.27f)
