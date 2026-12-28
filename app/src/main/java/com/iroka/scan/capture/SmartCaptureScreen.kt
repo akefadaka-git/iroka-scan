@@ -394,8 +394,6 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
 }
 
 @Composable
-
-@Composable
 private fun PendingPageReview(
     page: CapturedPage,
     pageNumber: Int,
@@ -450,6 +448,7 @@ private fun PendingPageReview(
     }
 }
 
+@Composable
 private fun CapturedPagePreview(page: CapturedPage, pageNumber: Int, onEdit: () -> Unit) {
     val bitmap by rememberSampledBitmap(page.originalPath, 1800)
     ElevatedCard(Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 280.dp)) {
