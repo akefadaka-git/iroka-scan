@@ -24,7 +24,7 @@ class AutoCaptureGateTest {
         assertFalse(gate.shouldCapture(stable, true, true))
         repeat(2) { assertFalse(gate.shouldCapture(Detection(null, false, 0f), false, true)) }
         assertFalse(gate.shouldCapture(stable, true, true))
-        assertFalse(gate.shouldCapture(Detection(null, false, 0f), false, true))
+        repeat(3) { assertFalse(gate.shouldCapture(Detection(null, false, 0f), false, true)) }
         assertTrue(gate.shouldCapture(stable, true, true))
     }
 
