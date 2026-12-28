@@ -18,6 +18,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -90,7 +93,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     retakePageId = null
                 } else session.add(page)
                 pages = session.pages
-                selectedPageId = page.id
+                selectedPageId = if (target != null && pages.any { it.id == target }) target else page.id
                 captureBusy = false
                 if (automatic) onMessage("Page captured. Review the photograph below.")
             }
@@ -118,7 +121,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Smart document capture", style = MaterialTheme.typography.titleLarge)
@@ -127,7 +130,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             AssistChip(onClick = { onMessage("Manual capture remains available whenever automatic capture is disabled or the boundary is uncertain.") }, label = { Text("Manual fallback") })
         }
         if (!hasPermission) {
-            Surface(Modifier.fillMaxWidth().weight(1f), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
+            Surface(Modifier.fillMaxWidth().height(320.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text("Camera access is off", style = MaterialTheme.typography.titleMedium)
                     Text("IROKA SCAN only uses the camera while this capture screen is open.", style = MaterialTheme.typography.bodyMedium)
@@ -135,7 +138,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 }
             }
         } else {
-            Box(Modifier.fillMaxWidth().weight(if (selectedPage == null) 1f else 0.58f)) {
+            Box(Modifier.fillMaxWidth().height(if (selectedPage == null) 420.dp else 300.dp)) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
@@ -302,7 +305,7 @@ private fun CapturedPagePreview(page: CapturedPage, pageNumber: Int, onEdit: () 
             Box(Modifier.fillMaxWidth().weight(1f, fill = false), contentAlignment = Alignment.Center) {
                 if (bitmap != null) {
                     Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Full captured page $pageNumber",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp), contentScale = ContentScale.Fit)
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }, contentScale = ContentScale.Fit)
                 } else {
                     Text("Loading captured photograph…", style = MaterialTheme.typography.bodySmall)
                 }
@@ -324,7 +327,7 @@ private fun PageThumbnail(page: CapturedPage, selected: Boolean) {
         Box(contentAlignment = Alignment.Center) {
             if (bitmap != null) {
                 Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = null,
-                    modifier = Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit)
+                    modifier = Modifier.fillMaxSize().padding(2.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }, contentScale = ContentScale.Fit)
             } else Text("…", style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -354,19 +357,23 @@ private fun decodeSampledBitmap(path: String, maxDimension: Int): Bitmap? {
 }
 
 @Composable
-private fun PageEditorEntryScreen(page: CapturedPage, pageNumber: Int, onBack: () -> Unit) {
+private fun PageEditorEntryScreen(page: CapturedPage, pageNumber: Int, onBack: () -> Unit, onRotate: (Int) -> Unit) {
     val bitmap by rememberSampledBitmap(page.originalPath, 2200)
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← Back to pages") }
             Text("Page editor · Page $pageNumber", style = MaterialTheme.typography.titleLarge)
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onRotate(90) }) { Text("Rotate 90°") }
+            OutlinedButton(onClick = { onRotate(-page.rotationDegrees) }, enabled = page.rotationDegrees != 0) { Text("Reset rotation") }
+        }
         Text("Captured source preview", style = MaterialTheme.typography.titleSmall)
         Surface(Modifier.fillMaxWidth().weight(1f), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
             Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
                 if (bitmap != null) {
                     Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Page $pageNumber editor source",
-                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }, contentScale = ContentScale.Fit)
                 } else Text("Loading captured photograph…")
             }
         }
