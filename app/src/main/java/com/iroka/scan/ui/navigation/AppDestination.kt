@@ -28,12 +28,12 @@ enum class AppDestination(
     private val roundedIcon: ImageVector,
     val description: String,
 ) {
-    HOME("Home", HomeOutlined, Icons.Filled.Home, HomeRounded, "Your document workspace"),
-    SCAN("Scan", CameraOutlined, Icons.Filled.CameraAlt, CameraRounded, "Capture and prepare documents"),
-    DOCUMENTS("Documents", FolderOutlined, Icons.Filled.FolderOpen, FolderRounded, "Browse your document library"),
-    TOOLS("Tools", BuildOutlined, Icons.Filled.Build, BuildRounded, "Document tools and workflows"),
-    VAULT("Vault", LockOutlined, Icons.Filled.Lock, LockRounded, "Private document space"),
-    SETTINGS("Settings", SettingsOutlined, Icons.Filled.Settings, SettingsRounded, "App preferences and privacy");
+    HOME("Home", Icons.Outlined.HomeOutlined, Icons.Filled.Home, Icons.Rounded.HomeRounded, "Your document workspace"),
+    SCAN("Scan", Icons.Outlined.CameraOutlined, Icons.Filled.CameraAlt, Icons.Rounded.CameraRounded, "Capture and prepare documents"),
+    DOCUMENTS("Documents", Icons.Outlined.FolderOutlined, Icons.Filled.FolderOpen, Icons.Rounded.FolderRounded, "Browse your document library"),
+    TOOLS("Tools", Icons.Outlined.BuildOutlined, Icons.Filled.Build, Icons.Rounded.BuildRounded, "Document tools and workflows"),
+    VAULT("Vault", Icons.Outlined.LockOutlined, Icons.Filled.Lock, Icons.Rounded.LockRounded, "Private document space"),
+    SETTINGS("Settings", Icons.Outlined.SettingsOutlined, Icons.Filled.Settings, Icons.Rounded.SettingsRounded, "App preferences and privacy");
 
     fun iconFor(pack: String): ImageVector = when (pack) {
         "filled" -> filledIcon

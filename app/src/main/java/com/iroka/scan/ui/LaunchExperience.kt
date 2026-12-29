@@ -1,7 +1,6 @@
 package com.iroka.scan.ui
 
 import android.content.Context
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,11 +40,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.iroka.scan.R
 
 private const val PREFERENCES_NAME = "iroka_scan_preferences"
 private const val WELCOME_KEY = "welcome_completed"
@@ -218,64 +220,10 @@ private fun WelcomeFeature(
 
 @Composable
 fun BrandMark(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = size.minDimension * 0.075f
-        val corner = size.minDimension * 0.2f
-        val inset = size.minDimension * 0.12f
-        val frameSize = Size(size.width - inset * 2, size.height - inset * 2)
-        val gradient = Brush.linearGradient(
-            colors = listOf(Color(0xFF7C6BFA), Color(0xFF25B9B1)),
-            start = Offset(0f, 0f),
-            end = Offset(size.width, size.height),
-        )
-        // Layered extrusion and a bright bevel create a dimensional, app-native 3D mark.
-        drawRoundRect(
-            color = Color(0xFF050B16).copy(alpha = 0.62f),
-            topLeft = Offset(inset + strokeWidth * 0.95f, inset + strokeWidth * 1.15f),
-            size = frameSize,
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
-            style = Stroke(width = strokeWidth * 1.65f),
-        )
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFB7AFFF), Color(0xFF6C5CE7), Color(0xFF147F89)),
-                start = Offset(inset, inset),
-                end = Offset(size.width, size.height),
-            ),
-            topLeft = Offset(inset, inset),
-            size = frameSize,
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
-            style = Stroke(width = strokeWidth * 1.28f),
-        )
-        drawRoundRect(
-            brush = gradient,
-            topLeft = Offset(inset - strokeWidth * 0.12f, inset - strokeWidth * 0.12f),
-            size = frameSize,
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner),
-            style = Stroke(width = strokeWidth * 0.72f),
-        )
-        val document = Path().apply {
-            moveTo(size.width * 0.36f, size.height * 0.27f)
-            lineTo(size.width * 0.56f, size.height * 0.27f)
-            lineTo(size.width * 0.68f, size.height * 0.39f)
-            lineTo(size.width * 0.68f, size.height * 0.73f)
-            lineTo(size.width * 0.36f, size.height * 0.73f)
-            close()
-        }
-        drawPath(document, brush = gradient, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
-        drawLine(
-            brush = gradient,
-            start = Offset(size.width * 0.43f, size.height * 0.48f),
-            end = Offset(size.width * 0.60f, size.height * 0.48f),
-            strokeWidth = strokeWidth * 0.72f,
-            cap = StrokeCap.Round,
-        )
-        drawLine(
-            brush = gradient,
-            start = Offset(size.width * 0.43f, size.height * 0.58f),
-            end = Offset(size.width * 0.60f, size.height * 0.58f),
-            strokeWidth = strokeWidth * 0.72f,
-            cap = StrokeCap.Round,
-        )
-    }
+    androidx.compose.foundation.Image(
+        painter = painterResource(R.drawable.iroka_scan_icon),
+        contentDescription = "IROKA SCAN premium scanning emblem",
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+    )
 }
