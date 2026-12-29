@@ -18,6 +18,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 @Composable
 fun SmartCaptureScreen(onMessage: (String) -> Unit) {
@@ -75,6 +77,27 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var camera by remember { mutableStateOf<Camera?>(null) }
     var flashAvailable by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
+    var lightingMode by remember { mutableStateOf("Auto") }
+
+    fun applyLightingMode(mode: String) {
+        val activeCamera = camera ?: return
+        val exposureState = activeCamera.cameraInfo.exposureState
+        val step = exposureState.exposureCompensationStep.floatValue().coerceAtLeast(0.1f)
+        val targetEv = when (mode) {
+            "Day" -> 0f
+            "Night" -> 1.3f
+            "Indoor" -> 0.7f
+            "Outdoor" -> -0.3f
+            else -> 0f
+        }
+        val range = exposureState.exposureCompensationRange
+        val index = (targetEv / step).roundToInt().coerceIn(range.lower, range.upper)
+        try {
+            activeCamera.cameraControl.setExposureCompensationIndex(index)
+        } catch (error: Exception) {
+            onMessage("Lighting adjustment is unavailable: " + (error.message ?: "camera control unavailable"))
+        }
+    }
 
     val selectedPage = pages.firstOrNull { it.id == selectedPageId } ?: pages.lastOrNull()
     val editorPage = pages.firstOrNull { it.id == editorPageId }
@@ -260,6 +283,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                     val boundCamera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
                                     camera = boundCamera
                                     flashAvailable = boundCamera.cameraInfo.hasFlashUnit()
+                                    applyLightingMode(lightingMode)
                                     if (!flashAvailable) flashEnabled = false
                                     imageCapture = capture
                                 } catch (e: Exception) {
@@ -289,15 +313,50 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
                     }
                 }
-                Surface(Modifier.align(Alignment.TopCenter).padding(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .88f), shape = MaterialTheme.shapes.medium) {
+                Surface(Modifier.align(Alignment.TopCenter).padding(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .90f), shape = MaterialTheme.shapes.medium) {
                     Text(
                         when {
-                            detection.stable && assessment?.isAcceptable == true -> if (autoCaptureEnabled) "Ready · capturing automatically" else "Document stable · ready"
-                            detection.quad != null -> "Document found · hold steady"
-                            else -> "Searching for page edges…"
+                            detection.stable && assessment?.isAcceptable == true -> if (autoCaptureEnabled) "Document ready · auto capture on" else "Document stable · tap Scan"
+                            detection.quad != null -> "Edges found · hold steady"
+                            else -> "Live camera · searching for document edges"
                         },
                         Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium
                     )
+                }
+                Surface(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = .92f),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("Auto", "Day", "Night", "Indoor", "Outdoor").forEach { mode ->
+                                FilterChip(selected = lightingMode == mode, onClick = { lightingMode = mode; applyLightingMode(mode) }, label = { Text(mode) })
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (!flashAvailable) onMessage("This camera does not report flash/torch support.")
+                                    else {
+                                        val next = !flashEnabled
+                                        try { camera?.cameraControl?.enableTorch(next); flashEnabled = next }
+                                        catch (error: Exception) { onMessage("Flashlight could not be changed: " + (error.message ?: "camera control unavailable")) }
+                                    }
+                                },
+                                enabled = flashAvailable && !captureBusy, modifier = Modifier.weight(1f),
+                            ) { Text(if (flashEnabled) "Torch on" else "Torch off") }
+                            Button(
+                                onClick = {
+                                    val activeCapture = imageCapture
+                                    if (activeCapture == null) onMessage("Camera is still starting. Wait for the live preview, then try again.")
+                                    else capturePage(activeCapture, automatic = false)
+                                },
+                                modifier = Modifier.weight(1.25f), enabled = !captureBusy && imageCapture != null && pendingPage == null,
+                            ) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake" else "Scan") }
+                            OutlinedButton(onClick = { importLauncher.launch("image/*") }, enabled = pendingPage == null && !captureBusy, modifier = Modifier.weight(1f)) { Text("Import") }
+                        }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -311,32 +370,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 Text("Quality · sharpness ${(a.sharpness * 100).toInt()}% · glare ${(a.glareRatio * 100).toInt()}% · exposure ${(a.meanExposure * 100).toInt()}%")
                 if (a.warnings.isNotEmpty()) Text("Review: ${a.warnings.joinToString()}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = {
-                    val activeCapture = imageCapture
-                    if (activeCapture == null) onMessage("Camera is still starting. Wait for the preview, then try again.")
-                    else capturePage(activeCapture, automatic = false)
-                }, modifier = Modifier.weight(1f), enabled = !captureBusy && imageCapture != null && pendingPage == null) {
-                    Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake" else "Capture")
-                }
-                OutlinedButton(onClick = { importLauncher.launch("image/*") }, enabled = pendingPage == null && !captureBusy) { Text("Import image") }
-                OutlinedButton(onClick = {
-                    if (!flashAvailable) onMessage("This camera does not report flash/torch support.")
-                    else {
-                        val next = !flashEnabled
-                        try {
-                            camera?.cameraControl?.enableTorch(next)
-                            flashEnabled = next
-                        } catch (error: Exception) {
-                            onMessage("Flashlight could not be changed: ${error.message ?: "camera control unavailable"}")
-                        }
-                    }
-                }, enabled = flashAvailable) { Text(if (flashEnabled) "Flash on" else "Flash off") }
-                OutlinedButton(onClick = {
-                    detector.reset()
-                    autoCaptureGate.reset()
-                    detection = Detection(null, false, 0f)
-                }) { Text("Reset") }
+            TextButton(onClick = { detector.reset(); autoCaptureGate.reset(); detection = Detection(null, false, 0f) }, modifier = Modifier.align(Alignment.End)) {
+                Text("Reset edge detection")
             }
             }
         }
