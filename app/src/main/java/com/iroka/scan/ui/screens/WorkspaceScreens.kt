@@ -348,36 +348,7 @@ fun SettingsScreen(
                 Text("Make your workspace feel like yours.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item {
-            ElevatedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionHeading("Visual themes", "Eight coordinated palettes. Theme changes apply across the workspace.")
-                    val themes = listOf(
-                        "system" to "System", "light" to "Light", "dark" to "Dark",
-                        "neon" to "Neon", "futuristic" to "Futuristic", "aurora" to "Aurora",
-                        "warm" to "Warm", "srgb" to "sRGB Studio",
-                    )
-                    themes.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { (value, label) ->
-                                FilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = themeChoice == value,
-                                    onClick = { onThemeChoice(value) },
-                                    label = { Text(label, maxLines = 1) },
-                                )
-                            }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                    Text(
-                        "Neon and Futuristic use high-contrast dark surfaces; Warm uses an ember palette; sRGB Studio favors restrained, color-managed neutrals.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+        item { SettingsExperiencePanel(themeChoice, onThemeChoice, onMessage) }
         item {
             FeatureCard("Guided tutorial", "Learn capture, page review, document organization, and privacy controls.", "✦", onClick = { showTutorial = true })
         }
