@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 fun SettingsExperiencePanel(
     themeChoice: String,
     onThemeChoice: (String) -> Unit,
+    iconPack: String,
+    onIconPack: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val themes = listOf(
@@ -58,6 +60,17 @@ fun SettingsExperiencePanel(
                         }
                     }
                 }
+                Text("Navigation icon pack", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("outlined" to "Outline", "filled" to "Solid", "rounded" to "Rounded").forEach { (value, label) ->
+                        FilterChip(
+                            selected = iconPack == value,
+                            onClick = { onIconPack(value) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                Text("The selected vector style is applied to the app's primary navigation and saved locally.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SettingCategory(
