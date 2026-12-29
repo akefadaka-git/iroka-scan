@@ -23,10 +23,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -55,6 +57,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val detector = remember { DocumentEdgeDetector() }
     val session = remember { MultiPageSession() }
+    var workspaceRoute by rememberSaveable { mutableStateOf("CAMERA") }
     val autoCaptureFlag = remember { AtomicBoolean(true) }
     val autoCaptureGate = remember { AutoCaptureGate() }
     var pages by remember { mutableStateOf(session.pages) }
@@ -82,7 +85,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     fun applyLightingMode(mode: String) {
         val activeCamera = camera ?: return
         val exposureState = activeCamera.cameraInfo.exposureState
-        val step = exposureState.exposureCompensationStep.floatValue().coerceAtLeast(0.1f)
+        val step = (exposureState.exposureCompensationStep.numerator.toFloat() / exposureState.exposureCompensationStep.denominator.toFloat()).coerceAtLeast(0.1f)
         val targetEv = when (mode) {
             "Day" -> 0f
             "Night" -> 1.3f
@@ -159,12 +162,14 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         selectedPageId = if (target != null && pages.any { it.id == target }) target else page.id
         pendingPage = null
         pendingRetakeTarget = null
-        showPostApprovalActions = true
+        showPostApprovalActions = false
+        workspaceRoute = "PAGE_LIST"
         detector.reset()
         autoCaptureGate.reset()
     }
 
     fun beginNextPage() {
+        workspaceRoute = "CAMERA"
         showPostApprovalActions = false
         detector.reset()
         autoCaptureGate.reset()
@@ -179,11 +184,31 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         }
     }
 
+    if (workspaceRoute == "PAGE_LIST") {
+        PageListScreen(pages, selectedPageId,
+            onAddPage = { retakePageId = null; beginNextPage() },
+            onSelectPage = { selectedPageId = it; workspaceRoute = "PAGE_PREVIEW" },
+            onRetake = { retakePageId = it; workspaceRoute = "CAMERA"; onMessage("Retake selected. Capture a replacement page.") },
+            onDelete = { id -> session.delete(id); pages = session.pages; if (selectedPageId == id) selectedPageId = pages.lastOrNull()?.id },
+            onRotate = { id -> session.rotate(id, 90); pages = session.pages },
+            onMove = { from, to -> session.move(from, to); pages = session.pages },
+            onFinish = { id -> editorPageId = id; workspaceRoute = "EDITOR" },
+        )
+        return
+    }
+    if (workspaceRoute == "PAGE_PREVIEW" && selectedPage != null) {
+        PagePreviewScreen(selectedPage, pages.indexOfFirst { it.id == selectedPage.id } + 1,
+            onBack = { workspaceRoute = "PAGE_LIST" },
+            onEdit = { editorPageId = selectedPage.id; workspaceRoute = "EDITOR" },
+            onRetake = { retakePageId = selectedPage.id; workspaceRoute = "CAMERA" },
+        )
+        return
+    }
     if (editorPage != null) {
         PageEditorEntryScreen(
             page = editorPage,
             pageNumber = pages.indexOfFirst { it.id == editorPage.id } + 1,
-            onBack = { editorPageId = null },
+            onBack = { editorPageId = null; workspaceRoute = "PAGE_LIST" },
             onRotate = { degrees ->
                 session.rotate(editorPage.id, degrees)
                 pages = session.pages
@@ -198,6 +223,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 Text("Smart document capture", style = MaterialTheme.typography.titleLarge)
                 Text("${pages.size} page(s) · Original captures preserved", style = MaterialTheme.typography.bodySmall)
             }
+            TextButton(onClick = { workspaceRoute = "PAGE_LIST" }) { Text("Pages (${pages.size})") }
             AssistChip(onClick = { onMessage("Manual capture remains available whenever automatic capture is disabled or the boundary is uncertain.") }, label = { Text("Manual fallback") })
         }
         if (!hasPermission) {
@@ -376,7 +402,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             }
         }
 
-        if (showPostApprovalActions && selectedPage != null) {
+        if (false && showPostApprovalActions && selectedPage != null) {
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Page ${pages.indexOfFirst { it.id == selectedPage.id } + 1} approved", style = MaterialTheme.typography.titleMedium)
@@ -389,7 +415,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             }
         }
 
-        if (selectedPage != null) {
+        if (false && selectedPage != null) {
             CapturedPagePreview(
                 page = selectedPage,
                 pageNumber = pages.indexOfFirst { it.id == selectedPage.id } + 1,
@@ -397,7 +423,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             )
         }
 
-        if (pages.isNotEmpty()) {
+        if (false && pages.isNotEmpty()) {
             Text("Pages · select a thumbnail to review", style = MaterialTheme.typography.titleSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
@@ -424,6 +450,81 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun PageListScreen(
+    pages: List<CapturedPage>,
+    selectedPageId: String?,
+    onAddPage: () -> Unit,
+    onSelectPage: (String) -> Unit,
+    onRetake: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onRotate: (String) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onFinish: (String) -> Unit,
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Document pages", style = MaterialTheme.typography.titleLarge)
+                Text("${pages.size} approved page(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = onAddPage) { Text("Add page") }
+        }
+        if (pages.isEmpty()) {
+            Surface(Modifier.fillMaxWidth().weight(1f), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
+                Box(contentAlignment = Alignment.Center) { Text("No approved pages yet. Add a page to open the camera.") }
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
+                    ElevatedCard(onClick = { onSelectPage(page.id) }) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.width(92.dp)) { PageThumbnail(page, selectedPageId == page.id) }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Page ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                                Text(if (selectedPageId == page.id) "Selected" else "Tap to preview", style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { onRetake(page.id) }) { Text("Retake") }
+                                    TextButton(onClick = { onRotate(page.id) }) { Text("Rotate") }
+                                    TextButton(onClick = { onDelete(page.id) }) { Text("Delete") }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(enabled = index > 0, onClick = { onMove(index, index - 1) }) { Text("Move up") }
+                                    TextButton(enabled = index < pages.lastIndex, onClick = { onMove(index, index + 1) }) { Text("Move down") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Button(onClick = { pages.lastOrNull()?.id?.let(onFinish) }, modifier = Modifier.fillMaxWidth()) { Text("Finish & edit") }
+        }
+    }
+}
+
+@Composable
+private fun PagePreviewScreen(
+    page: CapturedPage,
+    pageNumber: Int,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onRetake: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("← Page list") }
+            Text("Page preview · $pageNumber", style = MaterialTheme.typography.titleLarge)
+        }
+        CapturedPagePreview(page, pageNumber, onEdit)
+        Text("Original JPEG is preserved. Editing creates a separate derivative in a later stage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f)) { Text("Retake") }
+            Button(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Open editor") }
         }
     }
 }
