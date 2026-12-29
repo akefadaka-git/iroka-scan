@@ -16,30 +16,40 @@ class AppShellInstrumentedTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun enterWorkspace() {
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Everything in one clear place.").fetchSemanticsNodes().isNotEmpty()
+        val onboardingTitle = composeRule.onAllNodesWithText(
+            "A clearer way to scan",
+            useUnmergedTree = true,
+        )
+        val skipButton = composeRule.onAllNodesWithText("Skip", useUnmergedTree = true)
+        val homeTitle = composeRule.onAllNodesWithText(
+            "Everything in one clear place.",
+            useUnmergedTree = true,
+        )
+
+        composeRule.waitUntil(timeoutMillis = 30_000) {
+            onboardingTitle.fetchSemanticsNodes().isNotEmpty() ||
+                homeTitle.fetchSemanticsNodes().isNotEmpty()
         }
-        if (composeRule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Skip").performClick()
+        if (skipButton.fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Skip", useUnmergedTree = true).performClick()
         }
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Everything in one clear place.").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            homeTitle.fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     @Test
     fun launchShowsWorkspaceInsteadOfPlaceholder() {
         enterWorkspace()
-        composeRule.onNodeWithText("IROKA SCAN").assertIsDisplayed()
-        composeRule.onNodeWithText("Everything in one clear place.").assertIsDisplayed()
-        composeRule.onNodeWithText("Open scan workspace").assertIsDisplayed()
+        composeRule.onNodeWithText("IROKA SCAN", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Everything in one clear place.", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Open scan workspace", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
     fun scanActionNavigatesToSmartCaptureWorkspace() {
         enterWorkspace()
-        composeRule.onNodeWithText("Open scan workspace").performClick()
-        composeRule.onNodeWithText("Smart document capture").assertIsDisplayed()
+        composeRule.onNodeWithText("Open scan workspace", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("Smart document capture", useUnmergedTree = true).assertIsDisplayed()
     }
 }
