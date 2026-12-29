@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.iroka.scan.account.AccountStore
+import com.iroka.scan.ui.screens.AccountGateScreen
 import com.iroka.scan.ui.navigation.AppDestination
 import com.iroka.scan.ui.screens.DocumentsScreen
 import com.iroka.scan.ui.screens.HomeScreen
@@ -131,6 +133,8 @@ fun IrokaScanApp() {
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+        val accountStore = remember { AccountStore(context) }
+        var showAccount by rememberSaveable { mutableStateOf(false) }
         var selectedName by rememberSaveable { mutableStateOf(AppDestination.HOME.name) }
         var dialogMessage by remember { mutableStateOf<String?>(null) }
         var searchOpen by remember { mutableStateOf(false) }
@@ -142,12 +146,15 @@ fun IrokaScanApp() {
         }
         val navigate: (AppDestination) -> Unit = { destination ->
             selectedName = destination.name
+            showAccount = false
             scope.launch { drawerState.close() }
         }
 
-        BackHandler(enabled = selected != AppDestination.HOME || drawerState.isOpen) {
+        BackHandler(enabled = selected != AppDestination.HOME || drawerState.isOpen || showAccount) {
             if (drawerState.isOpen) {
                 scope.launch { drawerState.close() }
+            } else if (showAccount) {
+                showAccount = false
             } else {
                 selectedName = AppDestination.HOME.name
             }
@@ -201,7 +208,7 @@ fun IrokaScanApp() {
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = selected.label,
+                                    text = if (showAccount) "Profile & account" else selected.label,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -221,9 +228,7 @@ fun IrokaScanApp() {
                             }) {
                                 Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
                             }
-                            IconButton(onClick = {
-                                dialogMessage = "Your profile and account controls will be available when account features are introduced. IROKA SCAN's core workspace is designed to work locally."
-                            }) {
+                            IconButton(onClick = { showAccount = true }) {
                                 Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", tint = MaterialTheme.colorScheme.primary)
                             }
                         },
@@ -233,7 +238,7 @@ fun IrokaScanApp() {
                     )
                 },
                 bottomBar = {
-                    if (LocalConfiguration.current.screenWidthDp < 600) {
+                    if (!showAccount && LocalConfiguration.current.screenWidthDp < 600) {
                         NavigationBar {
                             AppDestination.entries.forEach { destination ->
                                 NavigationBarItem(
@@ -248,7 +253,7 @@ fun IrokaScanApp() {
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 floatingActionButton = {
-                    if (selected == AppDestination.HOME || selected == AppDestination.DOCUMENTS) {
+                    if (!showAccount && (selected == AppDestination.HOME || selected == AppDestination.DOCUMENTS)) {
                         ExtendedFloatingActionButton(
                             onClick = { navigate(AppDestination.SCAN) },
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
@@ -276,7 +281,13 @@ fun IrokaScanApp() {
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                            when (selected) {
+                            if (showAccount) {
+                                AccountGateScreen(
+                                    store = accountStore,
+                                    onBack = { showAccount = false },
+                                    onMessage = showMessage,
+                                )
+                            } else when (selected) {
                                 AppDestination.HOME -> HomeScreen(
                                     onScan = { navigate(AppDestination.SCAN) },
                                     onDocuments = { navigate(AppDestination.DOCUMENTS) },
