@@ -1,8 +1,12 @@
 package com.iroka.scan
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -64,5 +68,10 @@ class AppShellInstrumentedTest {
         } else {
             cameraBrand[0].assertIsDisplayed()
         }
+
+        // The scan route takes over the viewport; the app shell returns on Back.
+        composeRule.onAllNodesWithContentDescription("Open navigation menu").assertCountEquals(0)
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithContentDescription("Open navigation menu").assertIsDisplayed()
     }
 }

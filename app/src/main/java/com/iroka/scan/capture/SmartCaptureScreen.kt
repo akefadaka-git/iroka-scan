@@ -17,7 +17,11 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +51,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.iroka.scan.ui.observeAutoHideChrome
+import com.iroka.scan.ui.rememberAutoHideChrome
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -87,6 +93,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var flashAvailable by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
     var lightingMode by remember { mutableStateOf("Auto") }
+    val cameraChrome = rememberAutoHideChrome()
 
     fun applyLightingMode(mode: String) {
         val activeCamera = camera ?: return
@@ -263,7 +270,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             },
         )
     } else {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().observeAutoHideChrome(cameraChrome.onActivity)) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { ctx ->
@@ -348,8 +355,14 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
                                 }
                             }
+            AnimatedVisibility(
+                visible = cameraChrome.visible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
             Row(
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
@@ -384,9 +397,15 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     )
                 }
             }
+            }
+            AnimatedVisibility(
+                visible = cameraChrome.visible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -440,6 +459,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 ) {
                     Icon(Icons.Filled.PhotoLibrary, contentDescription = "Import image", tint = Color.White)
                 }
+            }
             }
             if (captureBusy) {
                 CircularProgressIndicator(
@@ -515,19 +535,34 @@ private fun PagePreviewScreen(
     onRetake: () -> Unit,
     onAddPage: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("← Pages") }
-            Text("Preview · $pageNumber", style = MaterialTheme.typography.titleMedium)
+    val chrome = rememberAutoHideChrome()
+    Column(Modifier.fillMaxSize().observeAutoHideChrome(chrome.onActivity)) {
+        AnimatedVisibility(visible = chrome.visible, enter = fadeIn(), exit = fadeOut()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) {
+                    Text("← Pages")
+                }
+                Text("Preview · $pageNumber", style = MaterialTheme.typography.titleMedium)
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CapturedPagePreview(page, pageNumber, onEdit)
+            CapturedPagePreview(page, pageNumber)
         }
-        Text("Original image preserved.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Retake") }
-            OutlinedButton(onClick = onAddPage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Add page") }
-            Button(onClick = onEdit, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Edit") }
+        AnimatedVisibility(visible = chrome.visible, enter = fadeIn(), exit = fadeOut()) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Original image preserved.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Retake") }
+                    OutlinedButton(onClick = onAddPage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Add page") }
+                    Button(onClick = onEdit, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Edit") }
+                }
+            }
         }
     }
 }
@@ -539,45 +574,69 @@ private fun PendingPageReview(
     onApprove: () -> Unit,
     onRetake: () -> Unit,
 ) {
-    val bitmap by rememberSampledBitmap(page.originalPath, 1600)
-    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Review captured image", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (pageNumber > 0) "Proposed page $pageNumber · Not added yet" else "Imported image · Not added yet",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    val bitmap by rememberSampledBitmap(page.originalPath, 1800)
+    val chrome = rememberAutoHideChrome()
+    Box(
+        Modifier.fillMaxSize()
+            .background(Color.Black)
+            .observeAutoHideChrome(chrome.onActivity),
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Captured page awaiting approval",
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Loading original photograph…", color = Color.White)
             }
-            AssistChip(onClick = {}, label = { Text("Pending") })
         }
-        Surface(
-            Modifier.weight(1f).fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = MaterialTheme.shapes.large,
+        AnimatedVisibility(
+            visible = chrome.visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap!!.asImageBitmap(),
-                        contentDescription = "Captured page awaiting approval",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                color = Color.Black.copy(alpha = 0.58f),
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text("Review captured image", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text(
+                        if (pageNumber > 0) "Proposed page $pageNumber · Not added yet" else "Imported image · Not added yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.82f),
                     )
-                } else {
-                    Text("Loading original photograph…", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
-        Text(
-            "Approve to add this page, or retake it. The original image is preserved.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f).height(44.dp)) { Text("Retake") }
-            Button(onClick = onApprove, modifier = Modifier.weight(1f).height(44.dp), enabled = bitmap != null) { Text("Approve page") }
+        AnimatedVisibility(
+            visible = chrome.visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                color = Color.Black.copy(alpha = 0.62f),
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Approve to add this page, or retake it. The original image is preserved.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f).height(44.dp)) { Text("Retake") }
+                        Button(onClick = onApprove, modifier = Modifier.weight(1f).height(44.dp), enabled = bitmap != null) { Text("Approve page") }
+                    }
+                }
+            }
         }
     }
 }
@@ -639,23 +698,18 @@ private fun PendingPageReview_UNUSED(
 }
 
 @Composable
-private fun CapturedPagePreview(page: CapturedPage, pageNumber: Int, onEdit: () -> Unit) {
-    val bitmap by rememberSampledBitmap(page.originalPath, 1800)
-    ElevatedCard(Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 280.dp)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Captured page $pageNumber", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                TextButton(onClick = onEdit) { Text("Open editor") }
-            }
-            Box(Modifier.fillMaxWidth().weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                if (bitmap != null) {
-                    Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Full captured page $pageNumber",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }, contentScale = ContentScale.Fit)
-                } else {
-                    Text("Loading captured photograph…", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            Text("Original photograph · kept unchanged", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+private fun CapturedPagePreview(page: CapturedPage, pageNumber: Int) {
+    val bitmap by rememberSampledBitmap(page.originalPath, 2200)
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Full captured page $pageNumber",
+                modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() },
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            Text("Loading captured photograph…", color = Color.White)
         }
     }
 }
@@ -704,26 +758,68 @@ private fun decodeSampledBitmap(path: String, maxDimension: Int): Bitmap? {
 @Composable
 private fun PageEditorEntryScreen(page: CapturedPage, pageNumber: Int, onBack: () -> Unit, onRotate: (Int) -> Unit) {
     val bitmap by rememberSampledBitmap(page.originalPath, 2200)
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Back to pages") }
-            Text("Page editor · Page $pageNumber", style = MaterialTheme.typography.titleLarge)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onRotate(90) }) { Text("Rotate 90°") }
-            OutlinedButton(onClick = { onRotate(-page.rotationDegrees) }, enabled = page.rotationDegrees != 0) { Text("Reset rotation") }
-        }
-        Text("Captured source preview", style = MaterialTheme.typography.titleSmall)
-        Surface(Modifier.fillMaxWidth().weight(1f), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
-            Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
-                if (bitmap != null) {
-                    Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Page $pageNumber editor source",
-                        modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }, contentScale = ContentScale.Fit)
-                } else Text("Loading captured photograph…")
+    val chrome = rememberAutoHideChrome()
+    Box(
+        Modifier.fillMaxSize()
+            .background(Color.Black)
+            .observeAutoHideChrome(chrome.onActivity),
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Page $pageNumber editor source",
+                modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() },
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Loading captured photograph…", color = Color.White)
             }
         }
-        Text("The original JPEG is read-only. Crop, corner adjustment, perspective correction and image enhancements are the next editing implementation step.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Return to page review") }
+        AnimatedVisibility(
+            visible = chrome.visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                color = Color.Black.copy(alpha = 0.62f),
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onBack) { Text("← Back", color = Color.White) }
+                    Text("Page editor · Page $pageNumber", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = chrome.visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                color = Color.Black.copy(alpha = 0.62f),
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onRotate(90) }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
+                        OutlinedButton(onClick = { onRotate(-page.rotationDegrees) }, enabled = page.rotationDegrees != 0, modifier = Modifier.weight(1f)) { Text("Reset") }
+                    }
+                    Text(
+                        "Original JPEG remains read-only. Editing tools will be added in the next editor milestone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.82f),
+                    )
+                }
+            }
+        }
     }
 }
+

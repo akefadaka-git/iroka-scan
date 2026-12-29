@@ -155,6 +155,7 @@ fun IrokaScanApp() {
 
         ModalNavigationDrawer(
             drawerState = drawerState,
+            gesturesEnabled = selected != AppDestination.SCAN,
             drawerContent = {
                 ModalDrawerSheet {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
@@ -192,6 +193,7 @@ fun IrokaScanApp() {
         ) {
             Scaffold(
                 topBar = {
+                    if (selected != AppDestination.SCAN) {
                     TopAppBar(
                         title = {
                             Column {
@@ -231,9 +233,10 @@ fun IrokaScanApp() {
                             containerColor = MaterialTheme.colorScheme.surface,
                         ),
                     )
+                    }
                 },
                 bottomBar = {
-                    if (LocalConfiguration.current.screenWidthDp < 600) {
+                    if (LocalConfiguration.current.screenWidthDp < 600 && selected != AppDestination.SCAN) {
                         NavigationBar {
                             AppDestination.entries.forEach { destination ->
                                 NavigationBarItem(
@@ -263,7 +266,7 @@ fun IrokaScanApp() {
                 ) {
                     val wideLayout = maxWidth >= 600.dp
                     Row(Modifier.fillMaxSize()) {
-                        if (wideLayout) {
+                        if (wideLayout && selected != AppDestination.SCAN) {
                             NavigationRail {
                                 AppDestination.entries.forEach { destination ->
                                     NavigationRailItem(
