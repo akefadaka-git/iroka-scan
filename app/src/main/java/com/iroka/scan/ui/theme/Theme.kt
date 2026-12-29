@@ -25,6 +25,10 @@ private val palettes = mapOf(
     "warm" to ThemePalette(Color(0xFFB65B36), Color(0xFF8A6848), Color(0xFFE0A34B), Color(0xFFFFF7EF), Color(0xFFFFFCF8), Color(0xFF1B1411), Color(0xFF2A1D18)),
     "srgb" to ThemePalette(Color(0xFF315C86), Color(0xFF52616B), Color(0xFF397D69), Color(0xFFF4F6F7), Color.White, Color(0xFF14191D), Color(0xFF20282E)),
     "system" to ThemePalette(Color(0xFF5546B8), Color(0xFF53627F), Color(0xFF25A99D), Color(0xFFF7F7FC), Color.White, Color(0xFF11121A), Color(0xFF191A24)),
+    "midnight" to ThemePalette(Color(0xFF9AA9FF), Color(0xFF7DD3FC), Color(0xFFC4B5FD), Color(0xFFF3F4FB), Color.White, Color(0xFF090B18), Color(0xFF14182B)),
+    "ocean" to ThemePalette(Color(0xFF007C91), Color(0xFF4BA3A8), Color(0xFF79D7C8), Color(0xFFF0FAFA), Color.White, Color(0xFF07191F), Color(0xFF102A32)),
+    "forest" to ThemePalette(Color(0xFF8BCB88), Color(0xFFB4C7A8), Color(0xFFE0B96E), Color(0xFFF3F8F0), Color.White, Color(0xFF101A14), Color(0xFF1A2A20)),
+    "graphite" to ThemePalette(Color(0xFFC2CBD5), Color(0xFF8795A5), Color(0xFF91C8C0), Color(0xFFF3F5F7), Color.White, Color(0xFF11151A), Color(0xFF1D242B)),
 )
 
 @Composable
@@ -35,7 +39,7 @@ fun IrokaScanTheme(
 ) {
     val palette = palettes[themeChoice] ?: palettes.getValue("system")
     val dark = when (themeChoice) {
-        "dark", "neon", "futuristic", "aurora" -> true
+        "dark", "neon", "futuristic", "aurora", "midnight", "ocean", "forest", "graphite" -> true
         "light", "warm", "srgb" -> false
         else -> systemDarkTheme
     }
