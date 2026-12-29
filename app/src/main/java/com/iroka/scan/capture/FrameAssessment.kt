@@ -14,6 +14,15 @@ data class FrameAssessment(
     val warnings: Set<CaptureWarning>,
 ) {
     val isAcceptable: Boolean get() = warnings.isEmpty()
+    /**
+     * Advisory warnings (mild blur, glare or exposure) do not automatically disable auto capture.
+     * Severe image defects and unreliable boundaries still block automatic capture.
+     */
+    val isAutoCaptureEligible: Boolean
+        get() = sharpness >= 0.022f &&
+            glareRatio <= 0.12f &&
+            meanExposure in 0.10f..0.96f &&
+            boundaryConfidence >= 0.48f
 }
 
 /** Lightweight luminance metrics. Values are normalized to 0..1; input is a Y plane. */

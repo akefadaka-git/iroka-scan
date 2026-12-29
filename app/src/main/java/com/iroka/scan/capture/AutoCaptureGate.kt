@@ -11,14 +11,14 @@ class AutoCaptureGate(private val missingFramesToRearm: Int = 8) {
     init { require(missingFramesToRearm > 0) }
 
     @Synchronized
-    fun shouldCapture(detection: Detection, qualityAcceptable: Boolean, enabled: Boolean): Boolean {
+    fun shouldCapture(detection: Detection, qualityEligible: Boolean, enabled: Boolean): Boolean {
         if (detection.quad == null) {
             missingFrames++
             if (missingFrames >= missingFramesToRearm) latched = false
             return false
         }
         missingFrames = 0
-        if (!enabled || !detection.stable || !qualityAcceptable || latched) return false
+        if (!enabled || !detection.stable || !qualityEligible || latched) return false
         latched = true
         return true
     }

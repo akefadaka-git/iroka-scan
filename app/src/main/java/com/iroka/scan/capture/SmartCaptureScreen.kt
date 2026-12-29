@@ -292,7 +292,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                                 analysisRotation = rotation
                                                 detection = result
                                                 assessment = quality
-                                                if (pendingPage == null && !showPostApprovalActions && !captureBusy && autoCaptureGate.shouldCapture(result, quality.isAcceptable, autoCaptureFlag.get())) {
+                                                if (pendingPage == null && !showPostApprovalActions && !captureBusy && autoCaptureGate.shouldCapture(result, quality.isAutoCaptureEligible, autoCaptureFlag.get())) {
                                                     capturePage(capture, automatic = true)
                                                 }
                                             }

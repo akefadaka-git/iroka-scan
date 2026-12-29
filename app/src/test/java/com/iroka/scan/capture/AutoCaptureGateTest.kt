@@ -9,11 +9,16 @@ class AutoCaptureGateTest {
         NormalizedPoint(.9f, .9f), NormalizedPoint(.1f, .9f), .9f
     )
 
-    @Test fun requiresStableDetectionAndAcceptableQuality() {
+    @Test fun requiresStableDetectionAndEligibleQuality() {
         val gate = AutoCaptureGate()
         assertFalse(gate.shouldCapture(Detection(page, false, .9f), true, true))
         assertFalse(gate.shouldCapture(Detection(page, true, .9f), false, true))
         assertFalse(gate.shouldCapture(Detection(page, true, .9f), true, false))
+        assertTrue(gate.shouldCapture(Detection(page, true, .9f), true, true))
+    }
+
+    @Test fun allowsCaptureWhenQualityIsEligibleDespiteAdvisoryWarnings() {
+        val gate = AutoCaptureGate()
         assertTrue(gate.shouldCapture(Detection(page, true, .9f), true, true))
     }
 
