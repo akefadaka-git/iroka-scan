@@ -88,7 +88,11 @@ private enum class ThemeChoice(val storedValue: String, val label: String) {
     FUTURISTIC("futuristic", "Futuristic"),
     AURORA("aurora", "Aurora"),
     WARM("warm", "Warm"),
-    SRGB("srgb", "sRGB Studio"),\n    MIDNIGHT("midnight", "Midnight"),\n    OCEAN("ocean", "Ocean"),\n    FOREST("forest", "Forest"),\n    GRAPHITE("graphite", "Graphite");
+    SRGB("srgb", "sRGB Studio"),
+    MIDNIGHT("midnight", "Midnight"),
+    OCEAN("ocean", "Ocean"),
+    FOREST("forest", "Forest"),
+    GRAPHITE("graphite", "Graphite");
 
     companion object {
         fun from(value: String?): ThemeChoice =
@@ -117,7 +121,8 @@ fun IrokaScanApp() {
     val darkTheme = when (themeChoice) {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
         ThemeChoice.LIGHT, ThemeChoice.WARM, ThemeChoice.SRGB -> false
-        ThemeChoice.DARK, ThemeChoice.NEON, ThemeChoice.FUTURISTIC, ThemeChoice.AURORA,\n        ThemeChoice.MIDNIGHT, ThemeChoice.OCEAN, ThemeChoice.FOREST, ThemeChoice.GRAPHITE -> true
+        ThemeChoice.DARK, ThemeChoice.NEON, ThemeChoice.FUTURISTIC, ThemeChoice.AURORA,
+        ThemeChoice.MIDNIGHT, ThemeChoice.OCEAN, ThemeChoice.FOREST, ThemeChoice.GRAPHITE -> true
     }
 
     IrokaScanTheme(themeChoice = themeChoice.storedValue, systemDarkTheme = darkTheme) {
