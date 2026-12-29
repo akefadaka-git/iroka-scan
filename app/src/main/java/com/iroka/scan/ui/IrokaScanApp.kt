@@ -255,7 +255,7 @@ fun IrokaScanApp() {
                                 NavigationBarItem(
                                     selected = selected == destination,
                                     onClick = { navigate(destination) },
-                                    icon = { Icon(destination.icon, contentDescription = destination.description) },
+                                    icon = { Icon(destination.iconFor(iconPack), contentDescription = destination.description) },
                                     label = { Text(destination.label, maxLines = 1) },
                                 )
                             }
@@ -285,7 +285,7 @@ fun IrokaScanApp() {
                                     NavigationRailItem(
                                         selected = selected == destination,
                                         onClick = { navigate(destination) },
-                                        icon = { Icon(destination.icon, contentDescription = destination.description) },
+                                        icon = { Icon(destination.iconFor(iconPack), contentDescription = destination.description) },
                                         label = { Text(destination.label) },
                                     )
                                 }
@@ -314,6 +314,8 @@ fun IrokaScanApp() {
                                 AppDestination.VAULT -> VaultScreen(onMessage = showMessage)
                                 AppDestination.SETTINGS -> SettingsScreen(
                                     themeChoice = themeChoice.storedValue,
+                                    iconPack = iconPack,
+                                    onIconPack = { iconPack = it },
                                     onThemeChoice = { value -> themeChoice = ThemeChoice.from(value) },
                                     onMessage = showMessage,
                                 )
