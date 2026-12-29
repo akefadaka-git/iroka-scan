@@ -126,7 +126,7 @@ fun SettingsExperiencePanel(
             details = listOf(
                 "Material Icons Extended is included as the vector icon catalogue.",
                 "The theme preview uses native Compose gradients and shapes; it does not download external images.",
-                "Selectable icon packs and downloadable illustration packs are not yet wired into the application.",
+                "Three navigation icon packs (Outline, Solid and Rounded) are selectable; expanded per-component icon packs and bundled illustration libraries remain pending.",
             ),
             onAction = { onMessage("The vector icon catalogue is included. Pack switching and bundled illustration libraries are the next visual-system extension.") },
         )
