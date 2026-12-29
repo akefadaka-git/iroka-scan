@@ -47,6 +47,35 @@ jobs:
       - name: Build, lint, and unit test
         run: ./gradlew --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
+      - name: Validate unit-test JUnit evidence
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+
+          paths = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          if not paths:
+              print("::error::No unit-test JUnit XML was generated.")
+              sys.exit(1)
+
+          totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          names = []
+          for path in paths:
+              root = ET.parse(path).getroot()
+              for key in totals:
+                  totals[key] += int(root.attrib.get(key, "0"))
+              for case in root.iter("testcase"):
+                  names.append(f"{case.attrib.get('classname', '')}.{case.attrib.get('name', '')}")
+
+          print("Unit-test JUnit totals:", totals)
+          print("Executed test cases:", *names, sep="\\n  ")
+          if totals["tests"] < 1 or totals["failures"] or totals["errors"] or totals["skipped"]:
+              print("::error::Unit-test JUnit evidence is empty or contains failures, errors, or skips.")
+              sys.exit(1)
+          PY
+
       - name: Upload unit-test results and debug APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -80,7 +109,7 @@ jobs:
       - name: Install compile SDK packages
         run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
-      - name: Run connected instrumentation tests on API 35 emulator
+      - name: Run connected instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -96,22 +125,27 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -no-snapshot -wipe-data
           # Avoid the runner action's optional post-boot settings RPC on software-emulated runners.
           disable-animations: false
+          # The action invokes scripts with /usr/bin/sh; keep this script POSIX-shell compatible.
           script: |
-            set -euo pipefail
+            set -eu
             adb wait-for-device
             ready=0
             for attempt in $(seq 1 180); do
-              boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
               package_service="$(adb shell service check package 2>&1 || true)"
               settings_service="$(adb shell service check settings 2>&1 || true)"
-              if [[ "$boot_completed" == "1" && "$package_service" == *"found"* && "$settings_service" == *"found"* ]]; then
+              package_ready=0
+              settings_ready=0
+              case "$package_service" in *found*) package_ready=1 ;; esac
+              case "$settings_service" in *found*) settings_ready=1 ;; esac
+              if [ "$boot_completed" = "1" ] && [ "$package_ready" = "1" ] && [ "$settings_ready" = "1" ]; then
                 ready=1
                 echo "Android boot and required system services are ready."
                 break
               fi
               sleep 5
             done
-            if [[ "$ready" != "1" ]]; then
+            if [ "$ready" != "1" ]; then
               echo "::error::Emulator did not finish Android system-service startup."
               adb shell getprop sys.boot_completed || true
               adb shell service list || true
@@ -140,7 +174,7 @@ jobs:
                     names.append(f"{case.attrib.get('classname', '')}.{case.attrib.get('name', '')}")
 
             print("Instrumentation JUnit totals:", totals)
-            print("Executed test cases:", *names, sep="\n  ")
+            print("Executed test cases:", *names, sep="\\n  ")
             if totals["tests"] != 3:
                 print(f"::error::Expected exactly 3 instrumentation tests; executed {totals['tests']}.")
                 sys.exit(1)
