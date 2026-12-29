@@ -28,8 +28,7 @@ class AccountStore(context: Context) {
 
     fun currentProfile(): AccountProfile? = runCatching {
         val record = readRecord()
-        if (!record.optBoolean("sessionActive", false)) return null
-        record.toProfile()
+        if (record.optBoolean("sessionActive", false)) record.toProfile() else null
     }.getOrNull()
 
     fun hasAccount(): Boolean = runCatching { readRecord().has("verifier") }.getOrDefault(false)
