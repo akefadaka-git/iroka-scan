@@ -189,7 +189,13 @@ private fun ProfilePanel(
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(Icons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.padding(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(
+                    profile.displayName.take(1).uppercase(),
+                    modifier = Modifier.padding(18.dp),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
             }
             Text("Your profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             if (editing) {
