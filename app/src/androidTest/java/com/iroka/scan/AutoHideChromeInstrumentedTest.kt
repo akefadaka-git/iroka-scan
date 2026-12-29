@@ -22,6 +22,7 @@ class AutoHideChromeInstrumentedTest {
 
     @Test
     fun chromeHidesAfterInactivityAndReturnsOnContentTap() {
+        rule.mainClock.autoAdvance = false
         rule.setContent {
             val chrome = rememberAutoHideChrome(timeoutMillis = 350L)
             Box(Modifier.fillMaxSize().observeAutoHideChrome(chrome.onActivity)) {
@@ -33,14 +34,16 @@ class AutoHideChromeInstrumentedTest {
         }
 
         rule.onNodeWithText("chrome-visible").assertIsDisplayed()
-        rule.waitUntil(timeoutMillis = 3_000) {
-            rule.onAllNodesWithText("chrome-visible").fetchSemanticsNodes().isEmpty()
-        }
+        rule.mainClock.advanceTimeBy(351L)
+        rule.waitForIdle()
+        rule.onAllNodesWithText("chrome-visible").assertCountEquals(0)
 
+        // Exercise the real pointer observer; do not call onActivity directly.
         rule.onNodeWithText("tap-content").performTouchInput { click() }
         rule.onNodeWithText("chrome-visible").assertIsDisplayed()
-        rule.waitUntil(timeoutMillis = 3_000) {
-            rule.onAllNodesWithText("chrome-visible").fetchSemanticsNodes().isEmpty()
-        }
+
+        rule.mainClock.advanceTimeBy(351L)
+        rule.waitForIdle()
+        rule.onAllNodesWithText("chrome-visible").assertCountEquals(0)
     }
 }
