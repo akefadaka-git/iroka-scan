@@ -94,7 +94,8 @@ jobs:
           heap-size: 1024
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
-          disable-animations: true
+          # Avoid the runner action's post-boot settings RPC, which fails with ADB exit 224 on this software-emulated runner.
+          disable-animations: false
           script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
 
       - name: Upload instrumentation results
