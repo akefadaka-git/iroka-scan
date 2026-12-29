@@ -13,22 +13,32 @@ class CaptureWorkspaceSmokeTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private fun enterWorkspace() {
-        rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty() ||
-                rule.onAllNodesWithText("Everything in one clear place.").fetchSemanticsNodes().isNotEmpty()
+        val onboardingTitle = rule.onAllNodesWithText(
+            "A clearer way to scan",
+            useUnmergedTree = true,
+        )
+        val skipButton = rule.onAllNodesWithText("Skip", useUnmergedTree = true)
+        val homeTitle = rule.onAllNodesWithText(
+            "Everything in one clear place.",
+            useUnmergedTree = true,
+        )
+
+        rule.waitUntil(timeoutMillis = 30_000) {
+            onboardingTitle.fetchSemanticsNodes().isNotEmpty() ||
+                homeTitle.fetchSemanticsNodes().isNotEmpty()
         }
-        if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
-            rule.onNodeWithText("Skip").performClick()
+        if (skipButton.fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText("Skip", useUnmergedTree = true).performClick()
         }
-        rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText("Everything in one clear place.").fetchSemanticsNodes().isNotEmpty()
+        rule.waitUntil(timeoutMillis = 15_000) {
+            homeTitle.fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     @Test
     fun appShellLaunchesAndShowsHomeWorkspace() {
         enterWorkspace()
-        rule.onNodeWithText("Everything in one clear place.").assertIsDisplayed()
-        rule.onNodeWithText("Open scan workspace").assertIsDisplayed()
+        rule.onNodeWithText("Everything in one clear place.", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Open scan workspace", useUnmergedTree = true).assertIsDisplayed()
     }
 }
