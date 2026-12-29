@@ -1,18 +1,34 @@
 package com.iroka.scan
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertIsDisplayed
 
-@RunWith(AndroidJUnit4::class)
 class CaptureWorkspaceSmokeTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
 
-    @Test fun appShellLaunchesAndShowsHomeWorkspace() {
+    private fun enterWorkspace() {
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty() ||
+                rule.onAllNodesWithText("Everything in one clear place.").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText("Skip").performClick()
+        }
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithText("Everything in one clear place.").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun appShellLaunchesAndShowsHomeWorkspace() {
+        enterWorkspace()
         rule.onNodeWithText("Everything in one clear place.").assertIsDisplayed()
+        rule.onNodeWithText("Open scan workspace").assertIsDisplayed()
     }
 }
