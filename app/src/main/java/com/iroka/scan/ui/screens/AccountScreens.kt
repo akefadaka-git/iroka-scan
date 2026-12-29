@@ -54,6 +54,7 @@ fun AccountGateScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
+    var confirmNewPassword by remember { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var changingPassword by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
@@ -159,10 +160,15 @@ fun AccountGateScreen(
                         Text("Change passphrase", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = currentPassword, onValueChange = { currentPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Current passphrase") }, visualTransformation = PasswordVisualTransformation())
                         OutlinedTextField(value = newPassword, onValueChange = { newPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("New passphrase (8+ characters)") }, visualTransformation = PasswordVisualTransformation())
+                        OutlinedTextField(value = confirmNewPassword, onValueChange = { confirmNewPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Confirm new passphrase") }, visualTransformation = PasswordVisualTransformation())
                         Button(onClick = {
-                            store.changePassword(currentPassword.toCharArray(), newPassword.toCharArray())
-                                .onSuccess { currentPassword = ""; newPassword = ""; changingPassword = false; message = "Passphrase changed." }
-                                .onFailure { message = it.message }
+                            if (newPassword != confirmNewPassword) {
+                                message = "The new passphrases do not match."
+                            } else {
+                                store.changePassword(currentPassword.toCharArray(), newPassword.toCharArray())
+                                    .onSuccess { currentPassword = ""; newPassword = ""; confirmNewPassword = ""; changingPassword = false; message = "Passphrase changed." }
+                                    .onFailure { message = it.message }
+                            }
                         }, modifier = Modifier.fillMaxWidth()) { Text("Update passphrase") }
                     }
                 }
