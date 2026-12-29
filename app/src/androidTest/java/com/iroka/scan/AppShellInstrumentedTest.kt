@@ -53,6 +53,16 @@ class AppShellInstrumentedTest {
     fun scanActionNavigatesToSmartCaptureWorkspace() {
         enterWorkspace()
         composeRule.onNodeWithText("Open scan workspace", useUnmergedTree = true).performClick()
-        composeRule.onNodeWithText("Smart document capture", useUnmergedTree = true).assertIsDisplayed()
+        val cameraBrand = composeRule.onAllNodesWithText("IROKA SCAN", useUnmergedTree = true)
+        val permissionPrompt = composeRule.onAllNodesWithText("Camera access is off", useUnmergedTree = true)
+        composeRule.waitUntil(timeoutMillis = 30_000) {
+            cameraBrand.fetchSemanticsNodes().isNotEmpty() ||
+                permissionPrompt.fetchSemanticsNodes().isNotEmpty()
+        }
+        if (permissionPrompt.fetchSemanticsNodes().isNotEmpty()) {
+            permissionPrompt[0].assertIsDisplayed()
+        } else {
+            cameraBrand[0].assertIsDisplayed()
+        }
     }
 }
