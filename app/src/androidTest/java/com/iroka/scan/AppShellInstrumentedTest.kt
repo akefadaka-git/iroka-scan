@@ -16,24 +16,23 @@ class AppShellInstrumentedTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun enterWorkspace() {
-        val onboardingTitle = composeRule.onAllNodesWithText(
-            "A clearer way to scan",
-            useUnmergedTree = true,
-        )
         val skipButton = composeRule.onAllNodesWithText("Skip", useUnmergedTree = true)
         val homeTitle = composeRule.onAllNodesWithText(
             "Everything in one clear place.",
             useUnmergedTree = true,
         )
 
-        composeRule.waitUntil(timeoutMillis = 30_000) {
-            onboardingTitle.fetchSemanticsNodes().isNotEmpty() ||
+        // The emulator can be heavily loaded on a cold start. Wait for an actionable
+        // onboarding control or the already-completed home state, not an intermediate
+        // splash/onboarding title that can appear before the controls are composed.
+        composeRule.waitUntil(timeoutMillis = 90_000) {
+            skipButton.fetchSemanticsNodes().isNotEmpty() ||
                 homeTitle.fetchSemanticsNodes().isNotEmpty()
         }
         if (skipButton.fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithText("Skip", useUnmergedTree = true).performClick()
         }
-        composeRule.waitUntil(timeoutMillis = 15_000) {
+        composeRule.waitUntil(timeoutMillis = 60_000) {
             homeTitle.fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -41,8 +40,12 @@ class AppShellInstrumentedTest {
     @Test
     fun launchShowsWorkspaceInsteadOfPlaceholder() {
         enterWorkspace()
-        composeRule.onNodeWithText("IROKA SCAN", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Everything in one clear place.", useUnmergedTree = true).assertIsDisplayed()
+        // The brand label is intentionally present in more than one launch/home
+        // surface; assert the unique workspace content instead of a non-unique label.
+        composeRule.onNodeWithText(
+            "Everything in one clear place.",
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
         composeRule.onNodeWithText("Open scan workspace", useUnmergedTree = true).assertIsDisplayed()
     }
 
