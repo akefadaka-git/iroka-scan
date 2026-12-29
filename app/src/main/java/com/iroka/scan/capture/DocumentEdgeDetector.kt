@@ -107,7 +107,7 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
                 val score = (0.35f * min(ratio / .45f, 1f) +
                     0.35f * edgeSupport + 0.30f * min(fillRatio, 1f)).coerceIn(0f, 1f)
                 val candidate = Candidate(points, nextId, tail, polyArea, edgeSupport, score)
-                if (best == null || candidate.score > best!!.score) best = candidate
+                if (candidate.score > (best?.score ?: Float.NEGATIVE_INFINITY)) best = candidate
             }
         }
         val candidate = best ?: return miss()
