@@ -26,6 +26,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -225,206 +232,224 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Smart document capture", style = MaterialTheme.typography.titleLarge)
-                Text("${pages.size} page(s) · Original captures preserved", style = MaterialTheme.typography.bodySmall)
+    if (!hasPermission) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Camera access is off", style = MaterialTheme.typography.titleMedium)
+                Text("IROKA SCAN only uses the camera while this capture screen is open.", style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                TextButton(onClick = { importLauncher.launch("image/*") }) { Text("Import image instead") }
             }
-            TextButton(onClick = { workspaceRoute = "PAGE_LIST" }) { Text("Pages (${pages.size})") }
-            AssistChip(onClick = { onMessage("Manual capture remains available whenever automatic capture is disabled or the boundary is uncertain.") }, label = { Text("Manual fallback") })
         }
-        if (!hasPermission) {
-            Surface(Modifier.fillMaxWidth().height(320.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text("Camera access is off", style = MaterialTheme.typography.titleMedium)
-                    Text("IROKA SCAN only uses the camera while this capture screen is open.", style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
-                    OutlinedButton(onClick = { importLauncher.launch("image/*") }) { Text("Import image instead") }
-                }
-            }
-        } else {
-            if (pendingPage != null) {
-                PendingPageReview(
-                    page = pendingPage!!,
-                    pageNumber = pages.size + if (pendingRetakeTarget == null) 1 else 0,
-                    onApprove = { approvePendingPage() },
-                    onRetake = {
-                        val target = pendingRetakeTarget
-                        pendingPage?.let { File(it.originalPath).delete() }
-                        pendingPage = null
-                        pendingRetakeTarget = null
-                        retakePageId = target
-                        showPostApprovalActions = false
-                        detector.reset()
-                        autoCaptureGate.reset()
-                        onMessage("Ready to retake. Frame the page and capture again.")
-                    },
-                )
-            } else {
-            Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 260.dp)) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        PreviewView(ctx).also { view ->
-                            view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                            view.scaleType = PreviewView.ScaleType.FILL_CENTER
-                            val providerFuture = ProcessCameraProvider.getInstance(ctx)
-                            providerFuture.addListener({
-                                val provider = providerFuture.get()
-                                cameraProvider = provider
-                                val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
-                                val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
-                                val analysis = ImageAnalysis.Builder()
-                                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                    .build()
-                                analysis.setAnalyzer(executor) { proxy ->
-                                    try {
-                                        val plane = proxy.planes.firstOrNull()
-                                        if (plane != null) {
-                                            val w = proxy.width
-                                            val h = proxy.height
-                                            val bytes = ByteArray(w * h)
-                                            val buffer = plane.buffer
-                                            val base = buffer.position()
-                                            val limit = buffer.limit()
-                                            for (row in 0 until h) for (col in 0 until w) {
-                                                val index = base + row * plane.rowStride + col * plane.pixelStride
-                                                if (index < limit) bytes[row * w + col] = buffer.get(index)
-                                            }
-                                            val rotation = proxy.imageInfo.rotationDegrees
-                                            val result = detector.detect(bytes, w, h, rotation)
-                                            val quality = FrameQualityAssessor.assess(bytes, w, h, result.confidence)
-                                            mainHandler.post {
-                                                analysisWidth = w
-                                                analysisHeight = h
-                                                analysisRotation = rotation
-                                                detection = result
-                                                assessment = quality
-                                                if (pendingPage == null && !showPostApprovalActions && !captureBusy && autoCaptureGate.shouldCapture(result, quality.isAutoCaptureEligible, autoCaptureFlag.get())) {
-                                                    capturePage(capture, automatic = true)
+    } else if (pendingPage != null) {
+        PendingPageReview(
+            page = pendingPage!!,
+            pageNumber = pages.size + if (pendingRetakeTarget == null) 1 else 0,
+            onApprove = { approvePendingPage() },
+            onRetake = {
+                val target = pendingRetakeTarget
+                pendingPage?.let { File(it.originalPath).delete() }
+                pendingPage = null
+                pendingRetakeTarget = null
+                retakePageId = target
+                showPostApprovalActions = false
+                detector.reset()
+                autoCaptureGate.reset()
+                onMessage("Ready to retake. Frame the page and capture again.")
+            },
+        )
+    } else {
+        Box(Modifier.fillMaxSize()) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { ctx ->
+                                    PreviewView(ctx).also { view ->
+                                        view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                                        view.scaleType = PreviewView.ScaleType.FILL_CENTER
+                                        val providerFuture = ProcessCameraProvider.getInstance(ctx)
+                                        providerFuture.addListener({
+                                            val provider = providerFuture.get()
+                                            cameraProvider = provider
+                                            val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
+                                            val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
+                                            val analysis = ImageAnalysis.Builder()
+                                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                                .build()
+                                            analysis.setAnalyzer(executor) { proxy ->
+                                                try {
+                                                    val plane = proxy.planes.firstOrNull()
+                                                    if (plane != null) {
+                                                        val w = proxy.width
+                                                        val h = proxy.height
+                                                        val bytes = ByteArray(w * h)
+                                                        val buffer = plane.buffer
+                                                        val base = buffer.position()
+                                                        val limit = buffer.limit()
+                                                        for (row in 0 until h) for (col in 0 until w) {
+                                                            val index = base + row * plane.rowStride + col * plane.pixelStride
+                                                            if (index < limit) bytes[row * w + col] = buffer.get(index)
+                                                        }
+                                                        val rotation = proxy.imageInfo.rotationDegrees
+                                                        val result = detector.detect(bytes, w, h, rotation)
+                                                        val quality = FrameQualityAssessor.assess(bytes, w, h, result.confidence)
+                                                        mainHandler.post {
+                                                            analysisWidth = w
+                                                            analysisHeight = h
+                                                            analysisRotation = rotation
+                                                            detection = result
+                                                            assessment = quality
+                                                            if (pendingPage == null && !showPostApprovalActions && !captureBusy && autoCaptureGate.shouldCapture(result, quality.isAutoCaptureEligible, autoCaptureFlag.get())) {
+                                                                capturePage(capture, automatic = true)
+                                                            }
+                                                        }
+                                                    }
+                                                } catch (_: Exception) {
+                                                    // Drop malformed analysis frames; the camera preview and manual capture remain available.
+                                                } finally {
+                                                    proxy.close()
                                                 }
                                             }
-                                        }
-                                    } catch (_: Exception) {
-                                        // Drop malformed analysis frames; the camera preview and manual capture remain available.
-                                    } finally {
-                                        proxy.close()
+                                            try {
+                                                provider.unbindAll()
+                                                val boundCamera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
+                                                camera = boundCamera
+                                                flashAvailable = boundCamera.cameraInfo.hasFlashUnit()
+                                                applyLightingMode(lightingMode)
+                                                if (!flashAvailable) flashEnabled = false
+                                                imageCapture = capture
+                                            } catch (e: Exception) {
+                                                onMessage("Unable to start camera: ${e.message ?: "camera unavailable"}")
+                                            }
+                                        }, ContextCompat.getMainExecutor(ctx))
                                     }
                                 }
-                                try {
-                                    provider.unbindAll()
-                                    val boundCamera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
-                                    camera = boundCamera
-                                    flashAvailable = boundCamera.cameraInfo.hasFlashUnit()
-                                    applyLightingMode(lightingMode)
-                                    if (!flashAvailable) flashEnabled = false
-                                    imageCapture = capture
-                                } catch (e: Exception) {
-                                    onMessage("Unable to start camera: ${e.message ?: "camera unavailable"}")
-                                }
-                            }, ContextCompat.getMainExecutor(ctx))
-                        }
-                    }
-                )
-                Canvas(Modifier.fillMaxSize()) {
-                    val q = detection.quad
-                    if (q != null && analysisWidth > 0 && analysisHeight > 0) {
-                        fun point(p: NormalizedPoint): Offset {
-                            val mapped = PreviewCoordinateMapper.map(
-                                p, analysisWidth, analysisHeight, analysisRotation, size.width, size.height
                             )
-                            return Offset(mapped.x, mapped.y)
-                        }
-                        val path = Path().apply {
-                            moveTo(point(q.topLeft).x, point(q.topLeft).y)
-                            lineTo(point(q.topRight).x, point(q.topRight).y)
-                            lineTo(point(q.bottomRight).x, point(q.bottomRight).y)
-                            lineTo(point(q.bottomLeft).x, point(q.bottomLeft).y)
-                            close()
-                        }
-                        drawPath(path, if (detection.stable) Color(0xFF42D392) else Color(0xFFFFC857),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
-                    }
-                }
-                Surface(Modifier.align(Alignment.TopCenter).padding(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .90f), shape = MaterialTheme.shapes.medium) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val q = detection.quad
+                                if (q != null && analysisWidth > 0 && analysisHeight > 0) {
+                                    fun point(p: NormalizedPoint): Offset {
+                                        val mapped = PreviewCoordinateMapper.map(
+                                            p, analysisWidth, analysisHeight, analysisRotation, size.width, size.height
+                                        )
+                                        return Offset(mapped.x, mapped.y)
+                                    }
+                                    val path = Path().apply {
+                                        moveTo(point(q.topLeft).x, point(q.topLeft).y)
+                                        lineTo(point(q.topRight).x, point(q.topRight).y)
+                                        lineTo(point(q.bottomRight).x, point(q.bottomRight).y)
+                                        lineTo(point(q.bottomLeft).x, point(q.bottomLeft).y)
+                                        close()
+                                    }
+                                    drawPath(path, if (detection.stable) Color(0xFF42D392) else Color(0xFFFFC857),
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
+                                }
+                            }
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.20f),
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
                     Text(
-                        when {
-                            detection.stable && assessment?.isAcceptable == true -> if (autoCaptureEnabled) "Document ready · auto capture on" else "Document stable · tap Scan"
-                            detection.quad != null -> "Edges found · hold steady"
-                            else -> "Live camera · searching for document edges"
-                        },
-                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium
+                        "IROKA SCAN  ·  ${pages.size} pages",
+                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = { workspaceRoute = "PAGE_LIST" },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(Icons.Filled.Collections, contentDescription = "Pages", tint = Color.White)
+                }
+                IconButton(
+                    onClick = {
+                        autoCaptureEnabled = !autoCaptureEnabled
+                        autoCaptureFlag.set(autoCaptureEnabled)
+                    },
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.AutoAwesome,
+                        contentDescription = if (autoCaptureEnabled) "Disable automatic capture" else "Enable automatic capture",
+                        tint = if (autoCaptureEnabled) Color(0xFF72E6B0) else Color.White,
+                    )
+                }
+            }
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = {
+                        if (!flashAvailable) onMessage("This camera does not report flash/torch support.")
+                        else {
+                            val next = !flashEnabled
+                            try {
+                                camera?.cameraControl?.enableTorch(next)
+                                flashEnabled = next
+                            } catch (error: Exception) {
+                                onMessage("Flashlight could not be changed: " + (error.message ?: "camera control unavailable"))
+                            }
+                        }
+                    },
+                    enabled = flashAvailable && !captureBusy,
+                    modifier = Modifier.size(46.dp),
+                ) {
+                    Icon(
+                        if (flashEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                        contentDescription = if (flashEnabled) "Turn torch off" else "Turn torch on",
+                        tint = Color.White,
                     )
                 }
                 Surface(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = .92f),
-                    shape = MaterialTheme.shapes.large,
+                    onClick = {
+                        val activeCapture = imageCapture
+                        if (activeCapture == null) onMessage("Camera is still starting. Wait for the live preview, then try again.")
+                        else capturePage(activeCapture, automatic = false)
+                    },
+                    enabled = !captureBusy && imageCapture != null && pendingPage == null,
+                    modifier = Modifier.size(62.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = Color.White.copy(alpha = 0.24f),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Color.White.copy(alpha = 0.92f)),
                 ) {
-                    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf("Auto", "Day", "Night", "Indoor", "Outdoor").forEach { mode ->
-                                TextButton(
-                                    onClick = { lightingMode = mode; applyLightingMode(mode) },
-                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(32.dp),
-                                ) { Text(if (lightingMode == mode) "• $mode" else mode, style = MaterialTheme.typography.labelSmall) }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (!flashAvailable) onMessage("This camera does not report flash/torch support.")
-                                    else {
-                                        val next = !flashEnabled
-                                        try { camera?.cameraControl?.enableTorch(next); flashEnabled = next }
-                                        catch (error: Exception) { onMessage("Flashlight could not be changed: " + (error.message ?: "camera control unavailable")) }
-                                    }
-                                },
-                                enabled = flashAvailable && !captureBusy,
-                                modifier = Modifier.weight(0.9f).height(40.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                            ) { Text(if (flashEnabled) "Torch on" else "Torch", style = MaterialTheme.typography.labelMedium) }
-                            Button(
-                                onClick = {
-                                    val activeCapture = imageCapture
-                                    if (activeCapture == null) onMessage("Camera is still starting. Wait for the live preview, then try again.")
-                                    else capturePage(activeCapture, automatic = false)
-                                },
-                                modifier = Modifier.weight(1.1f).height(40.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                enabled = !captureBusy && imageCapture != null && pendingPage == null,
-                            ) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake" else "Scan", style = MaterialTheme.typography.labelMedium) }
-                            OutlinedButton(
-                                onClick = { importLauncher.launch("image/*") },
-                                enabled = pendingPage == null && !captureBusy,
-                                modifier = Modifier.weight(0.9f).height(40.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                            ) { Text("Import", style = MaterialTheme.typography.labelMedium) }
-                        }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.CameraAlt,
+                            contentDescription = if (retakePageId != null) "Retake page" else "Capture page",
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp),
+                        )
                     }
                 }
+                IconButton(
+                    onClick = { importLauncher.launch("image/*") },
+                    enabled = !captureBusy,
+                    modifier = Modifier.size(46.dp),
+                ) {
+                    Icon(Icons.Filled.PhotoLibrary, contentDescription = "Import image", tint = Color.White)
+                }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Automatic capture", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Switch(checked = autoCaptureEnabled, onCheckedChange = {
-                    autoCaptureEnabled = it
-                    autoCaptureFlag.set(it)
-                })
-            }
-            assessment?.let { a ->
-                Text("Quality · sharpness ${(a.sharpness * 100).toInt()}% · glare ${(a.glareRatio * 100).toInt()}% · exposure ${(a.meanExposure * 100).toInt()}%")
-                if (a.warnings.isNotEmpty()) Text("Review: ${a.warnings.joinToString()}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-            TextButton(onClick = { detector.reset(); autoCaptureGate.reset(); detection = Detection(null, false, 0f) }, modifier = Modifier.align(Alignment.End)) {
-                Text("Reset edge detection")
-            }
+            if (captureBusy) {
+                CircularProgressIndicator(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp).size(24.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                )
             }
         }
-
     }
-}
 
 
 @Composable
