@@ -29,4 +29,13 @@ class AppDestinationTest {
             assertTrue(destination.description.isNotBlank())
         }
     }
+
+    @Test
+    fun everyDestinationSupportsAllSelectableIconPacks() {
+        AppDestination.entries.forEach { destination ->
+            assertNotNull(destination.iconFor("outlined"))
+            assertNotNull(destination.iconFor("filled"))
+            assertNotNull(destination.iconFor("rounded"))
+        }
+    }
 }
