@@ -13,7 +13,7 @@ data class Detection(val quad: DocumentQuad?, val stable: Boolean, val confidenc
  * produce a convex four-corner hull, occupy a plausible portion of the frame, and have supported
  * boundaries. This intentionally rejects uncertain frames rather than guessing a page.
  */
-class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
+class DocumentEdgeDetector(private val stabilityFrames: Int = 4) {
     private data class Candidate(
         val points: Array<Point>,
         val componentId: Int,
@@ -43,7 +43,7 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
         val threshold = otsuThreshold(histogram, pixels.size)
         val darkMean = classMean(histogram, 0, threshold)
         val lightMean = classMean(histogram, threshold + 1, 255)
-        if (lightMean - darkMean < 16f) return miss()
+        if (lightMean - darkMean < 10f) return miss()
 
         val labels = IntArray(pixels.size)
         var nextId = 0
@@ -89,8 +89,8 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
                     }
                 }
                 val ratio = tail.toFloat() / pixels.size
-                if (ratio !in 0.12f..0.92f) continue
-                if (maxX - minX < sw * .28f || maxY - minY < sh * .28f) continue
+                if (ratio !in 0.08f..0.94f) continue
+                if (maxX - minX < sw * .22f || maxY - minY < sh * .22f) continue
                 val points = arrayOf(
                     Point((tl % sw).toFloat(), (tl / sw).toFloat()),
                     Point((tr % sw).toFloat(), (tr / sw).toFloat()),
@@ -101,9 +101,9 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
                 val polyArea = polygonArea(points)
                 val areaRatio = polyArea / pixels.size
                 val fillRatio = tail / polyArea.coerceAtLeast(1f)
-                if (areaRatio !in 0.10f..0.90f || fillRatio !in 0.30f..1.45f) continue
+                if (areaRatio !in 0.07f..0.92f || fillRatio !in 0.22f..1.65f) continue
                 val edgeSupport = boundarySupport(points, labels, nextId, sw, sh)
-                if (edgeSupport < .52f) continue
+                if (edgeSupport < .40f) continue
                 val score = (0.35f * min(ratio / .45f, 1f) +
                     0.35f * edgeSupport + 0.30f * min(fillRatio, 1f)).coerceIn(0f, 1f)
                 val candidate = Candidate(points, nextId, tail, polyArea, edgeSupport, score)
@@ -122,7 +122,7 @@ class DocumentEdgeDetector(private val stabilityFrames: Int = 5) {
         )
         val old = previous
         stableCount = if (old != null && old.corners().zip(quad.corners()).all { (a, b) ->
-            abs(a.x - b.x) < .025f && abs(a.y - b.y) < .025f
+            abs(a.x - b.x) < .035f && abs(a.y - b.y) < .035f
         }) stableCount + 1 else 1
         previous = quad
         return Detection(quad, stableCount >= stabilityFrames, candidate.score)
