@@ -127,8 +127,8 @@ for path in paths:
 
 print("Instrumentation JUnit totals:", totals)
 print("Executed test cases:", *names, sep="\n  ")
-if totals["tests"] != 3:
-    print(f"::error::Expected exactly 3 instrumentation tests; executed {totals['tests']}.")
+if totals["tests"] != 4:
+    print(f"::error::Expected exactly 4 instrumentation tests; executed {totals['tests']}.")
     sys.exit(1)
 if totals["failures"] or totals["errors"] or totals["skipped"]:
     print("::error::Instrumentation tests did not all pass without skips.")
