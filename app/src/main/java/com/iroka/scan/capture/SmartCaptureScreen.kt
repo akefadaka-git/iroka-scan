@@ -451,6 +451,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         }
     }
 
+}
+
 
 @Composable
 private fun PageListScreen(
