@@ -53,5 +53,8 @@ class AccountStoreInstrumentedTest {
             "Updated Tester",
             store.login(created.email, "a new secure passphrase".toCharArray()).getOrThrow().displayName,
         )
+        assertTrue(store.logout().isSuccess)
+        context.getSharedPreferences("iroka_scan_account_v1", Context.MODE_PRIVATE)
+            .edit().clear().commit()
     }
 }
