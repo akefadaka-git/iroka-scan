@@ -216,7 +216,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Smart document capture", style = MaterialTheme.typography.titleLarge)
@@ -253,7 +253,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     },
                 )
             } else {
-            Box(Modifier.fillMaxWidth().height(if (selectedPage == null) 420.dp else 300.dp)) {
+            Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 260.dp)) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
