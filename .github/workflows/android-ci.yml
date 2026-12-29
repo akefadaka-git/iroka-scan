@@ -98,7 +98,7 @@ jobs:
                   raise SystemExit(f"::error::APK integrity failed: bad_entry={bad}, missing={sorted(missing)}")
           digest = hashlib.sha256(open(apk, "rb").read()).hexdigest()
           with open(os.path.join(os.path.dirname(apk), "SHA256SUMS.txt"), "w", encoding="utf-8") as out:
-              out.write(f"{digest}  app-debug.apk\\n")
+              out.write(f"{digest}  app-debug.apk\n")
           print(f"APK bytes: {os.path.getsize(apk)}")
           print(f"APK SHA-256: {digest}")
           PY
@@ -111,7 +111,8 @@ jobs:
         with:
           name: iroka-scan-build-evidence
           path: |
-            app/build/outputs/apk/debug/app-debug.apk\n            app/build/outputs/apk/debug/SHA256SUMS.txt
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/SHA256SUMS.txt
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: warn
