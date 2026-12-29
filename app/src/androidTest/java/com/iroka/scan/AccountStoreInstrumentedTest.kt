@@ -28,6 +28,10 @@ class AccountStoreInstrumentedTest {
         assertEquals("Offline Tester", created.displayName)
         assertTrue(store.hasAccount())
         assertEquals(created.email, store.currentProfile()?.email)
+        val storedRecord = context.getSharedPreferences("iroka_scan_account_v1", Context.MODE_PRIVATE)
+            .getString("encrypted_account_record", "").orEmpty()
+        assertFalse(storedRecord.contains("correct horse battery"))
+        assertFalse(store.login(created.email, "incorrect passphrase".toCharArray()).isSuccess)
 
         assertTrue(store.logout().isSuccess)
         assertNull(store.currentProfile())
