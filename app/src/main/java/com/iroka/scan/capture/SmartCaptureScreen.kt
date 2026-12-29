@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -402,55 +401,6 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             }
         }
 
-        if (false && showPostApprovalActions && selectedPage != null) {
-            ElevatedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Page ${pages.indexOfFirst { it.id == selectedPage.id } + 1} approved", style = MaterialTheme.typography.titleMedium)
-                    Text("${pages.size} page(s) in this document. Add another page or finish editing.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { beginNextPage() }, modifier = Modifier.weight(1f)) { Text("Add more pages") }
-                        Button(onClick = { editorPageId = selectedPage.id; showPostApprovalActions = false }, modifier = Modifier.weight(1f)) { Text("Finish & edit") }
-                    }
-                }
-            }
-        }
-
-        if (false && selectedPage != null) {
-            CapturedPagePreview(
-                page = selectedPage,
-                pageNumber = pages.indexOfFirst { it.id == selectedPage.id } + 1,
-                onEdit = { editorPageId = selectedPage.id },
-            )
-        }
-
-        if (false && pages.isNotEmpty()) {
-            Text("Pages · select a thumbnail to review", style = MaterialTheme.typography.titleSmall)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
-                    ElevatedCard(onClick = { selectedPageId = page.id }) {
-                        Column(Modifier.width(92.dp).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            PageThumbnail(page = page, selected = selectedPage?.id == page.id)
-                            Text("Page ${index + 1}", style = MaterialTheme.typography.labelMedium)
-                            if (selectedPage?.id == page.id) Text("Selected", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
-                            Row {
-                                TextButton(onClick = { retakePageId = page.id; onMessage("Retake selected. Capture a replacement page.") }) { Text("Retake") }
-                                TextButton(onClick = {
-                                    session.delete(page.id)
-                                    pages = session.pages
-                                    if (selectedPageId == page.id) selectedPageId = pages.lastOrNull()?.id
-                                    if (editorPageId == page.id) editorPageId = null
-                                }) { Text("Delete") }
-                            }
-                            Row {
-                                TextButton(onClick = { session.rotate(page.id, 90); pages = session.pages }) { Text("↻") }
-                                TextButton(enabled = index > 0, onClick = { session.move(index, index - 1); pages = session.pages }) { Text("←") }
-                                TextButton(enabled = index < pages.lastIndex, onClick = { session.move(index, index + 1); pages = session.pages }) { Text("→") }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
