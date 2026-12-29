@@ -325,6 +325,8 @@ fun VaultScreen(onMessage: (String) -> Unit) {
 fun SettingsScreen(
     themeChoice: String,
     onThemeChoice: (String) -> Unit,
+    iconPack: String,
+    onIconPack: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
@@ -348,7 +350,7 @@ fun SettingsScreen(
                 Text("Make your workspace feel like yours.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { SettingsExperiencePanel(themeChoice, onThemeChoice, onMessage) }
+        item { SettingsExperiencePanel(themeChoice, onThemeChoice, iconPack, onIconPack, onMessage) }
         item {
             FeatureCard("Guided tutorial", "Learn capture, page review, document organization, and privacy controls.", "✦", onClick = { showTutorial = true })
         }
