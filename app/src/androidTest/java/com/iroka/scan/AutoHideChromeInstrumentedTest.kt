@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import com.iroka.scan.ui.observeAutoHideChrome
@@ -36,7 +36,7 @@ class AutoHideChromeInstrumentedTest {
         rule.onNodeWithText("chrome-visible").assertIsDisplayed()
         rule.mainClock.advanceTimeBy(351L)
         rule.waitForIdle()
-        rule.onAllNodesWithText("chrome-visible").assertCountEquals(0)
+        rule.onNodeWithText("chrome-visible").assertDoesNotExist()
 
         // Exercise the real pointer observer; do not call onActivity directly.
         rule.onNodeWithText("tap-content").performTouchInput { click() }
@@ -44,6 +44,6 @@ class AutoHideChromeInstrumentedTest {
 
         rule.mainClock.advanceTimeBy(351L)
         rule.waitForIdle()
-        rule.onAllNodesWithText("chrome-visible").assertCountEquals(0)
+        rule.onNodeWithText("chrome-visible").assertDoesNotExist()
     }
 }
