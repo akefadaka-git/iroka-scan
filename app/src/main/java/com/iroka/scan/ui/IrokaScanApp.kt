@@ -114,8 +114,14 @@ fun IrokaScanApp() {
     var themeChoice by remember {
         mutableStateOf(ThemeChoice.from(preferences.getString(THEME_KEY, "system")))
     }
+    var iconPack by remember {
+        mutableStateOf(preferences.getString("icon_pack", "outlined") ?: "outlined")
+    }
     SideEffect {
-        preferences.edit().putString(THEME_KEY, themeChoice.storedValue).apply()
+        preferences.edit()
+            .putString(THEME_KEY, themeChoice.storedValue)
+            .putString("icon_pack", iconPack)
+            .apply()
     }
 
     val darkTheme = when (themeChoice) {
@@ -187,7 +193,7 @@ fun IrokaScanApp() {
                         NavigationDrawerItem(
                             label = { Text(destination.label) },
                             selected = selected == destination,
-                            icon = { Icon(destination.icon, contentDescription = destination.description) },
+                            icon = { Icon(destination.iconFor(iconPack), contentDescription = destination.description) },
                             onClick = { navigate(destination) },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         )
