@@ -176,8 +176,16 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         assessment = null
     }
 
+    LaunchedEffect(pendingPage?.id, workspaceRoute) {
+        if (pendingPage != null || workspaceRoute != "CAMERA") {
+            runCatching { camera?.cameraControl?.enableTorch(false) }
+            flashEnabled = false
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { camera?.cameraControl?.enableTorch(false) }
             cameraProvider?.unbindAll()
             executor.shutdown()
         }
@@ -199,7 +207,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         PagePreviewScreen(selectedPage, pages.indexOfFirst { it.id == selectedPage.id } + 1,
             onBack = { workspaceRoute = "PAGE_LIST" },
             onEdit = { editorPageId = selectedPage.id; workspaceRoute = "EDITOR" },
-            onRetake = { retakePageId = selectedPage.id; workspaceRoute = "CAMERA" },
+            onRetake = { retakePageId = selectedPage.id; beginNextPage() },
+            onAddPage = { retakePageId = null; beginNextPage() },
         )
         return
     }
@@ -353,13 +362,17 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.surface.copy(alpha = .92f),
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                             listOf("Auto", "Day", "Night", "Indoor", "Outdoor").forEach { mode ->
-                                FilterChip(selected = lightingMode == mode, onClick = { lightingMode = mode; applyLightingMode(mode) }, label = { Text(mode) })
+                                TextButton(
+                                    onClick = { lightingMode = mode; applyLightingMode(mode) },
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(32.dp),
+                                ) { Text(if (lightingMode == mode) "• $mode" else mode, style = MaterialTheme.typography.labelSmall) }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(
                                 onClick = {
                                     if (!flashAvailable) onMessage("This camera does not report flash/torch support.")
@@ -369,17 +382,26 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                         catch (error: Exception) { onMessage("Flashlight could not be changed: " + (error.message ?: "camera control unavailable")) }
                                     }
                                 },
-                                enabled = flashAvailable && !captureBusy, modifier = Modifier.weight(1f),
-                            ) { Text(if (flashEnabled) "Torch on" else "Torch off") }
+                                enabled = flashAvailable && !captureBusy,
+                                modifier = Modifier.weight(0.9f).height(40.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            ) { Text(if (flashEnabled) "Torch on" else "Torch", style = MaterialTheme.typography.labelMedium) }
                             Button(
                                 onClick = {
                                     val activeCapture = imageCapture
                                     if (activeCapture == null) onMessage("Camera is still starting. Wait for the live preview, then try again.")
                                     else capturePage(activeCapture, automatic = false)
                                 },
-                                modifier = Modifier.weight(1.25f), enabled = !captureBusy && imageCapture != null && pendingPage == null,
-                            ) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake" else "Scan") }
-                            OutlinedButton(onClick = { importLauncher.launch("image/*") }, enabled = pendingPage == null && !captureBusy, modifier = Modifier.weight(1f)) { Text("Import") }
+                                modifier = Modifier.weight(1.1f).height(40.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                enabled = !captureBusy && imageCapture != null && pendingPage == null,
+                            ) { Text(if (captureBusy) "Saving…" else if (retakePageId != null) "Retake" else "Scan", style = MaterialTheme.typography.labelMedium) }
+                            OutlinedButton(
+                                onClick = { importLauncher.launch("image/*") },
+                                enabled = pendingPage == null && !captureBusy,
+                                modifier = Modifier.weight(0.9f).height(40.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            ) { Text("Import", style = MaterialTheme.typography.labelMedium) }
                         }
                     }
                 }
@@ -464,23 +486,78 @@ private fun PagePreviewScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onRetake: () -> Unit,
+    onAddPage: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Page list") }
-            Text("Page preview · $pageNumber", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) { Text("← Pages") }
+            Text("Preview · $pageNumber", style = MaterialTheme.typography.titleMedium)
         }
-        CapturedPagePreview(page, pageNumber, onEdit)
-        Text("Original JPEG is preserved. Editing creates a separate derivative in a later stage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f)) { Text("Retake") }
-            Button(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Open editor") }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            CapturedPagePreview(page, pageNumber, onEdit)
+        }
+        Text("Original image preserved.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Retake") }
+            OutlinedButton(onClick = onAddPage, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Add page") }
+            Button(onClick = onEdit, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text("Edit") }
         }
     }
 }
 
 @Composable
 private fun PendingPageReview(
+    page: CapturedPage,
+    pageNumber: Int,
+    onApprove: () -> Unit,
+    onRetake: () -> Unit,
+) {
+    val bitmap by rememberSampledBitmap(page.originalPath, 1600)
+    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Review captured image", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (pageNumber > 0) "Proposed page $pageNumber · Not added yet" else "Imported image · Not added yet",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            AssistChip(onClick = {}, label = { Text("Pending") })
+        }
+        Surface(
+            Modifier.weight(1f).fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap!!.asImageBitmap(),
+                        contentDescription = "Captured page awaiting approval",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                } else {
+                    Text("Loading original photograph…", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        Text(
+            "Approve to add this page, or retake it. The original image is preserved.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onRetake, modifier = Modifier.weight(1f).height(44.dp)) { Text("Retake") }
+            Button(onClick = onApprove, modifier = Modifier.weight(1f).height(44.dp), enabled = bitmap != null) { Text("Approve page") }
+        }
+    }
+}
+
+/* PENDING_REVIEW_REPLACED */
+@Composable
+private fun PendingPageReview_UNUSED(
     page: CapturedPage,
     pageNumber: Int,
     onApprove: () -> Unit,
