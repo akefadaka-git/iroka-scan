@@ -51,6 +51,14 @@ Manual capture remains available when auto-capture is disabled, times out, detec
 - Analysis uses latest-frame-only backpressure; avoid full-resolution bitmap retention, decode sampled thumbnails and release camera resources with lifecycle.
 - One-shot latch/cooldown prevents duplicate automatic captures.
 
+## Stage 1 implementation notes (current branch baseline)
+
+- Camera, Page List and Page Preview are distinct in-feature routes; Add Page opens Camera directly and approval returns to Page List.
+- Camera controls are hosted in a fixed preview overlay; the camera root does not use a vertical scroll container, and the preview takes the remaining viewport height.
+- Automatic capture eligibility is distinct from the presence of advisory quality warnings. Current initial thresholds are sharpness ≥ 0.022, glare ratio ≤ 0.12, mean exposure 0.10–0.96 and boundary confidence ≥ 0.48. These are heuristics requiring physical-device calibration, not universal image-quality guarantees.
+- Severe blur, glare, exposure and unreliable boundary remain automatic-capture blockers. Manual capture remains independently available when the camera is ready.
+- Regression tests cover advisory-warning tolerance and severe-quality rejection.
+
 ## Capture eligibility model
 Keep document presence, boundary completeness/confidence, frame stability/jitter, sharpness/blur, exposure/glare, motion, capture eligibility, cooldown/latch and failure recovery independent. Mild quality warnings are advisory; severe blur, glare, exposure and unreliable boundaries remain auto-capture blockers. Manual capture is never gated by automatic eligibility and may save a full frame without a detected boundary, with an explicit warning.
 
