@@ -139,6 +139,11 @@ jobs:
       - name: Install compile SDK packages
         run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
+      - name: Prebuild app and instrumentation APKs before emulator boot
+        # Keep Gradle compilation and its peak memory use off the emulator's boot/runtime window.
+        # The Gradle daemon and compiled APKs are reused by connectedDebugAndroidTest below.
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+
       - name: Run connected instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -148,9 +153,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_2
-          cores: 4
-          ram-size: 4096
-          heap-size: 1024
+          cores: 2
+          ram-size: 3072
+          heap-size: 512
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -no-snapshot -wipe-data
           # Avoid the runner action's optional post-boot settings RPC on software-emulated runners.
@@ -166,4 +171,5 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/connected/
             app/build/reports/androidTests/connected/
+            ci-artifacts/
           if-no-files-found: warn
