@@ -106,9 +106,9 @@ else
 fi
 
 if [[ "$instrumentation_status" -ne 0 ]] \
-  && grep -Eqi "Can't find service: package|Failure calling service package|Broken pipe \(32\)" \
+  && grep -Eqi "Can't find service: package|Failure calling service package|Broken pipe \(32\)|Instrumentation run failed due to failed to attach|failed to attach" \
     "$LOG_DIR/instrumentation-attempt-1.log"; then
-  echo "::warning::PackageManager disappeared during instrumentation. Capturing diagnostics and performing one controlled emulator recovery."
+  echo "::warning::Emulator instrumentation could not attach to the test process. Capturing diagnostics and performing one controlled emulator recovery."
   capture_diagnostics "package service lost during first instrumentation attempt"
 
   adb -s "$DEVICE" reboot || true
