@@ -4,7 +4,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, feat/phase-01-smart-camera-capture]
+    branches: [main, feat/phase-01-smart-camera-capture, feat/profile-auth-settings-foundation]
   pull_request:
     types: [opened, reopened]
     branches: [main, ui/ui-01-app-shell]

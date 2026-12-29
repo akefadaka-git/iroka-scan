@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +70,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.iroka.scan.R
+import com.iroka.scan.account.AccountStore
+import com.iroka.scan.ui.screens.AccountGateScreen
 import com.iroka.scan.ui.navigation.AppDestination
 import com.iroka.scan.ui.screens.DocumentsScreen
 import com.iroka.scan.ui.screens.HomeScreen
@@ -86,7 +92,11 @@ private enum class ThemeChoice(val storedValue: String, val label: String) {
     FUTURISTIC("futuristic", "Futuristic"),
     AURORA("aurora", "Aurora"),
     WARM("warm", "Warm"),
-    SRGB("srgb", "sRGB Studio");
+    SRGB("srgb", "sRGB Studio"),
+    MIDNIGHT("midnight", "Midnight"),
+    OCEAN("ocean", "Ocean"),
+    FOREST("forest", "Forest"),
+    GRAPHITE("graphite", "Graphite");
 
     companion object {
         fun from(value: String?): ThemeChoice =
@@ -108,14 +118,21 @@ fun IrokaScanApp() {
     var themeChoice by remember {
         mutableStateOf(ThemeChoice.from(preferences.getString(THEME_KEY, "system")))
     }
+    var iconPack by remember {
+        mutableStateOf(preferences.getString("icon_pack", "outlined") ?: "outlined")
+    }
     SideEffect {
-        preferences.edit().putString(THEME_KEY, themeChoice.storedValue).apply()
+        preferences.edit()
+            .putString(THEME_KEY, themeChoice.storedValue)
+            .putString("icon_pack", iconPack)
+            .apply()
     }
 
     val darkTheme = when (themeChoice) {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
         ThemeChoice.LIGHT, ThemeChoice.WARM, ThemeChoice.SRGB -> false
-        ThemeChoice.DARK, ThemeChoice.NEON, ThemeChoice.FUTURISTIC, ThemeChoice.AURORA -> true
+        ThemeChoice.DARK, ThemeChoice.NEON, ThemeChoice.FUTURISTIC, ThemeChoice.AURORA,
+        ThemeChoice.MIDNIGHT, ThemeChoice.OCEAN, ThemeChoice.FOREST, ThemeChoice.GRAPHITE -> true
     }
 
     IrokaScanTheme(themeChoice = themeChoice.storedValue, systemDarkTheme = darkTheme) {
@@ -131,6 +148,8 @@ fun IrokaScanApp() {
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+        val accountStore = remember { AccountStore(context) }
+        var showAccount by rememberSaveable { mutableStateOf(false) }
         var selectedName by rememberSaveable { mutableStateOf(AppDestination.HOME.name) }
         var dialogMessage by remember { mutableStateOf<String?>(null) }
         var searchOpen by remember { mutableStateOf(false) }
@@ -142,12 +161,15 @@ fun IrokaScanApp() {
         }
         val navigate: (AppDestination) -> Unit = { destination ->
             selectedName = destination.name
+            showAccount = false
             scope.launch { drawerState.close() }
         }
 
-        BackHandler(enabled = selected != AppDestination.HOME || drawerState.isOpen) {
+        BackHandler(enabled = selected != AppDestination.HOME || drawerState.isOpen || showAccount) {
             if (drawerState.isOpen) {
                 scope.launch { drawerState.close() }
+            } else if (showAccount) {
+                showAccount = false
             } else {
                 selectedName = AppDestination.HOME.name
             }
@@ -157,25 +179,31 @@ fun IrokaScanApp() {
             drawerState = drawerState,
             drawerContent = {
                 ModalDrawerSheet {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text(
-                            text = "IROKA SCAN",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Your document workspace",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        BrandMark(Modifier.size(48.dp))
+                        Column {
+                            Text(
+                                text = "IROKA SCAN",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "Your document workspace",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     AppDestination.entries.forEach { destination ->
                         NavigationDrawerItem(
                             label = { Text(destination.label) },
                             selected = selected == destination,
-                            icon = { Icon(destination.icon, contentDescription = destination.description) },
+                            icon = { Icon(destination.iconFor(iconPack), contentDescription = destination.description) },
                             onClick = { navigate(destination) },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         )
@@ -194,17 +222,23 @@ fun IrokaScanApp() {
                 topBar = {
                     TopAppBar(
                         title = {
-                            Column {
-                                Text(
-                                    text = "IROKA SCAN",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = selected.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                BrandMark(Modifier.size(30.dp))
+                                Column {
+                                    Text(
+                                        text = "IROKA SCAN",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = if (showAccount) "Profile & account" else selected.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         },
                         navigationIcon = {
@@ -221,9 +255,7 @@ fun IrokaScanApp() {
                             }) {
                                 Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
                             }
-                            IconButton(onClick = {
-                                dialogMessage = "Your profile and account controls will be available when account features are introduced. IROKA SCAN's core workspace is designed to work locally."
-                            }) {
+                            IconButton(onClick = { showAccount = true }) {
                                 Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", tint = MaterialTheme.colorScheme.primary)
                             }
                         },
@@ -233,13 +265,13 @@ fun IrokaScanApp() {
                     )
                 },
                 bottomBar = {
-                    if (LocalConfiguration.current.screenWidthDp < 600) {
+                    if (!showAccount && LocalConfiguration.current.screenWidthDp < 600) {
                         NavigationBar {
                             AppDestination.entries.forEach { destination ->
                                 NavigationBarItem(
                                     selected = selected == destination,
                                     onClick = { navigate(destination) },
-                                    icon = { Icon(destination.icon, contentDescription = destination.description) },
+                                    icon = { Icon(destination.iconFor(iconPack), contentDescription = destination.description) },
                                     label = { Text(destination.label, maxLines = 1) },
                                 )
                             }
@@ -248,7 +280,7 @@ fun IrokaScanApp() {
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 floatingActionButton = {
-                    if (selected == AppDestination.HOME || selected == AppDestination.DOCUMENTS) {
+                    if (!showAccount && (selected == AppDestination.HOME || selected == AppDestination.DOCUMENTS)) {
                         ExtendedFloatingActionButton(
                             onClick = { navigate(AppDestination.SCAN) },
                             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
@@ -269,14 +301,20 @@ fun IrokaScanApp() {
                                     NavigationRailItem(
                                         selected = selected == destination,
                                         onClick = { navigate(destination) },
-                                        icon = { Icon(destination.icon, contentDescription = destination.description) },
+                                        icon = { Icon(destination.iconFor(iconPack), contentDescription = destination.description) },
                                         label = { Text(destination.label) },
                                     )
                                 }
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxHeight()) {
-                            when (selected) {
+                            if (showAccount) {
+                                AccountGateScreen(
+                                    store = accountStore,
+                                    onBack = { showAccount = false },
+                                    onMessage = showMessage,
+                                )
+                            } else when (selected) {
                                 AppDestination.HOME -> HomeScreen(
                                     onScan = { navigate(AppDestination.SCAN) },
                                     onDocuments = { navigate(AppDestination.DOCUMENTS) },
@@ -292,6 +330,8 @@ fun IrokaScanApp() {
                                 AppDestination.VAULT -> VaultScreen(onMessage = showMessage)
                                 AppDestination.SETTINGS -> SettingsScreen(
                                     themeChoice = themeChoice.storedValue,
+                                    iconPack = iconPack,
+                                    onIconPack = { iconPack = it },
                                     onThemeChoice = { value -> themeChoice = ThemeChoice.from(value) },
                                     onMessage = showMessage,
                                 )
