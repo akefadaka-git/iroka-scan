@@ -31,7 +31,7 @@ class AccountStore(context: Context) {
         if (record.optBoolean("sessionActive", false)) record.toProfile() else null
     }.getOrNull()
 
-    fun hasAccount(): Boolean = runCatching { readRecord().has("verifier") }.getOrDefault(false)
+    fun hasAccount(): Boolean = preferences.contains(RECORD_KEY)
 
     fun register(displayName: String, email: String, password: CharArray): Result<AccountProfile> =
         runCatching {
