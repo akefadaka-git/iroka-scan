@@ -1,47 +1,109 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-adb wait-for-device
+DEVICE="$ANDROID_SERIAL"
+if [[ -z "$DEVICE" ]]; then DEVICE="emulator-5554"; fi
+LOG_DIR="ci-artifacts"
+mkdir -p "$LOG_DIR"
 
-boot_ready=0
-for attempt in $(seq 1 180); do
-  boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-  if [[ "$boot_completed" == "1" ]]; then
-    boot_ready=1
-    break
-  fi
-  sleep 5
-done
+adb -s "$DEVICE" wait-for-device
 
-if [[ "$boot_ready" != "1" ]]; then
+capture_diagnostics() {
+  local label="$1"
+  echo "::group::Emulator diagnostics: $label"
+  adb -s "$DEVICE" shell getprop sys.boot_completed 2>&1 || true
+  adb -s "$DEVICE" shell getprop init.svc.bootanim 2>&1 || true
+  adb -s "$DEVICE" shell pidof system_server 2>&1 || true
+  adb -s "$DEVICE" shell service list 2>&1 || true
+  adb -s "$DEVICE" logcat -b crash -d -t 300 2>&1 || true
+  adb -s "$DEVICE" logcat -b system -d -t 700 2>&1 \
+    | grep -Ei 'system_server|Watchdog|low.?memory|lmkd|FATAL EXCEPTION|PackageManager|PackageManagerService|ActivityManager' \
+    | tail -n 160 || true
+  echo "::endgroup::"
+}
+
+wait_for_boot() {
+  local boot_completed=""
+  for attempt in $(seq 1 180); do
+    boot_completed="$(adb -s "$DEVICE" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    if [[ "$boot_completed" == "1" ]]; then
+      echo "Android boot property is complete."
+      return 0
+    fi
+    sleep 5
+  done
   echo "::error::Emulator did not report sys.boot_completed=1 within 15 minutes."
-  adb shell getprop || true
-  adb shell service list || true
-  adb logcat -d -t 500 || true
-  exit 1
-fi
+  capture_diagnostics "boot timeout"
+  return 1
+}
 
-services_ready=0
-for attempt in $(seq 1 60); do
-  package_service="$(adb shell service check package 2>&1 || true)"
-  settings_service="$(adb shell service check settings 2>&1 || true)"
-  if [[ "$package_service" == *"found"* && "$settings_service" == *"found"* ]]; then
-    services_ready=1
-    break
+wait_for_android_services() {
+  local stable=0
+  local package_service="" settings_service="" system_server=""
+  for attempt in $(seq 1 90); do
+    package_service="$(adb -s "$DEVICE" shell service check package 2>&1 || true)"
+    settings_service="$(adb -s "$DEVICE" shell service check settings 2>&1 || true)"
+    system_server="$(adb -s "$DEVICE" shell pidof system_server 2>&1 || true)"
+    if [[ "$package_service" == *"found"* \
+      && "$settings_service" == *"found"* \
+      && -n "$system_server" ]] \
+      && adb -s "$DEVICE" shell cmd package list packages >/dev/null 2>&1; then
+      stable=$((stable + 1))
+      if [[ "$stable" -ge 3 ]]; then
+        echo "Android package/settings services and system_server are stable."
+        return 0
+      fi
+    else
+      stable=0
+    fi
+    sleep 5
+  done
+  echo "::error::Android package services did not remain healthy for three consecutive checks."
+  printf 'package service: %s\nsettings service: %s\nsystem_server: %s\n' \
+    "$package_service" "$settings_service" "$system_server"
+  capture_diagnostics "package service readiness failure"
+  return 1
+}
+
+wait_for_boot
+wait_for_android_services
+
+run_instrumentation() {
+  local attempt="$1"
+  local logfile="$LOG_DIR/instrumentation-attempt-$attempt.log"
+  echo "Starting connected instrumentation attempt $attempt."
+  if ./gradlew --console=plain :app:connectedDebugAndroidTest 2>&1 | tee "$logfile"; then
+    return 0
+  else
+    return $?
   fi
-  sleep 2
-done
+}
 
-if [[ "$services_ready" != "1" ]]; then
-  echo "::error::Android booted but package/settings services did not become ready."
-  printf 'package service: %s\nsettings service: %s\n' "$package_service" "$settings_service"
-  adb shell service list || true
-  adb logcat -d -t 500 || true
-  exit 1
+if run_instrumentation 1; then
+  instrumentation_status=0
+else
+  instrumentation_status=$?
 fi
 
-echo "Android boot and package/settings services are ready."
-./gradlew --no-daemon :app:connectedDebugAndroidTest
+if [[ "$instrumentation_status" -ne 0 ]] \
+  && grep -Eqi "Can't find service: package|Failure calling service package|Broken pipe \(32\)" \
+    "$LOG_DIR/instrumentation-attempt-1.log"; then
+  echo "::warning::PackageManager disappeared during instrumentation. Capturing diagnostics and performing one controlled emulator recovery."
+  capture_diagnostics "package service lost during first instrumentation attempt"
+
+  adb -s "$DEVICE" reboot || true
+  adb -s "$DEVICE" wait-for-device
+  wait_for_boot
+  wait_for_android_services
+
+  # Do not let an empty/partial first attempt contaminate the final JUnit gate.
+  rm -rf app/build/outputs/androidTest-results/connected app/build/reports/androidTests/connected
+  if run_instrumentation 2; then
+    instrumentation_status=0
+  else
+    instrumentation_status=$?
+  fi
+fi
 
 python3 - <<'PY'
 import glob
@@ -72,3 +134,7 @@ if totals["failures"] or totals["errors"] or totals["skipped"]:
     print("::error::Instrumentation tests did not all pass without skips.")
     sys.exit(1)
 PY
+
+if [[ "$instrumentation_status" -ne 0 ]]; then
+  exit "$instrumentation_status"
+fi
