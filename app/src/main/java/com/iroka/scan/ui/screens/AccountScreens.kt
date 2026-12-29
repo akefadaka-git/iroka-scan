@@ -77,7 +77,9 @@ fun AccountGateScreen(
                     Text(if (mode == "register") "Create your IROKA profile" else "Welcome back", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Your account is stored on this device. Sign-in works offline; no account data is sent to a server.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = mode == "register", onClick = { mode = "register"; message = null }, label = { Text("Register") })
+                        if (!store.hasAccount()) {
+                            FilterChip(selected = mode == "register", onClick = { mode = "register"; message = null }, label = { Text("Register") })
+                        }
                         FilterChip(selected = mode == "login", onClick = { mode = "login"; message = null }, label = { Text("Login") })
                     }
                     if (mode == "register") {
