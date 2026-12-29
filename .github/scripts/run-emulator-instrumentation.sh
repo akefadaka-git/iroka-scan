@@ -73,6 +73,26 @@ run_instrumentation() {
   local logfile="$LOG_DIR/instrumentation-attempt-$attempt.log"
   echo "Starting connected instrumentation attempt $attempt."
   if ./gradlew --console=plain :app:connectedDebugAndroidTest 2>&1 | tee "$logfile"; then
+    # Gradle can exit successfully even when the emulator's PackageManager
+    # disappears before APK installation. Treat zero/partial JUnit output as
+    # an attempt failure so the controlled recovery branch can run.
+    local test_count
+    test_count="$(python3 - <<'PY'
+import glob
+import xml.etree.ElementTree as ET
+count = 0
+for path in glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+    if "/TEST-" not in path:
+        continue
+    root = ET.parse(path).getroot()
+    count += int(root.attrib.get("tests", "0"))
+print(count)
+PY
+)"
+    if [[ "$test_count" -ne 3 ]]; then
+      echo "::error::Instrumentation attempt $attempt produced $test_count tests; expected exactly 3."
+      return 1
+    fi
     return 0
   else
     return $?
