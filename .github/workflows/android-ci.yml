@@ -146,23 +146,21 @@ jobs:
         # The Gradle daemon and compiled APKs are reused by connectedDebugAndroidTest below.
         run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
 
-      - name: Run connected instrumentation tests on API 34 emulator
+      - name: Run connected instrumentation tests on API 34 Android Test Device
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # Android Test Device images omit consumer Google apps/services and are
+          # optimized for automated instrumentation rather than interactive use.
+          target: google_atd
           profile: pixel_2
-          cores: 2
-          ram-size: 3072
-          heap-size: 512
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -no-snapshot -wipe-data
-          # Avoid the runner action's optional post-boot settings RPC on software-emulated runners.
+          cores: 4
+          ram-size: 4096
+          heap-size: 1024
+          emulator-boot-timeout: 1500
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           disable-animations: false
-          # Invoke a checked-in Bash script in one command; the action shells each script line separately.
           script: bash .github/scripts/run-emulator-instrumentation.sh
 
       - name: Upload instrumentation results
