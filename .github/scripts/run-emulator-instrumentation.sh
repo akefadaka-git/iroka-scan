@@ -89,8 +89,8 @@ for path in glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml"
 print(count)
 PY
 )"
-    if [[ "$test_count" -ne 4 ]]; then
-      echo "::error::Instrumentation attempt $attempt produced $test_count tests; expected exactly 4."
+    if [[ "$test_count" -ne 5 ]]; then
+      echo "::error::Instrumentation attempt $attempt produced $test_count tests; expected exactly 5."
       return 1
     fi
     return 0
@@ -147,8 +147,8 @@ for path in paths:
 
 print("Instrumentation JUnit totals:", totals)
 print("Executed test cases:", *names, sep="\n  ")
-if totals["tests"] != 4:
-    print(f"::error::Expected exactly 4 instrumentation tests; executed {totals['tests']}.")
+if totals["tests"] != 5:
+    print(f"::error::Expected exactly 5 instrumentation tests; executed {totals['tests']}.")
     sys.exit(1)
 if totals["failures"] or totals["errors"] or totals["skipped"]:
     print("::error::Instrumentation tests did not all pass without skips.")
