@@ -29,13 +29,20 @@ Manual capture remains available when auto-capture is disabled, times out, detec
 
 ### Document workspace
 - **Page List:** separate route with thumbnails, page numbers, selection, reorder, retake, rotate, delete, Add Page and Finish/Review.
-- **Page Preview:** separate full-page view, original/processed distinction, retake/edit/delete/rotate actions.
+- **Page Preview:** separate full-page review view, original/processed distinction, retake/edit/delete/rotate actions. It is not the Editor and must remain accessible as its own route.
 - **Document Review:** page order/count, missing or low-quality warnings, title/type/page-size metadata and continue-to-edit/export.
 
-### Editing workspace
-- **Crop/Perspective:** movable corner handles, auto/manual crop, perspective correction, straighten, restore source and rotate/flip.
-- **Image Enhancement:** original, color, grayscale, B&W and whiteboard presets; brightness/exposure, contrast, highlights/shadows, saturation, sharpness, denoise, shadow cleanup and before/after.
-- **Advanced Editor:** per-page/multi-page operations, undo/redo/reset, versioned edit recipes and immutable source preservation.
+### Editing workspace — full editor, not a preview-only screen
+The Editor is a distinct, functional editing workspace. Page Preview remains a separate read/review route; it must never be substituted for, removed in favor of, or relabeled as the Editor.
+
+- **Live canvas:** large, continuously updated page preview; every adjustment is reflected immediately. Provide fit-to-page / fit-to-width, zoom and before/after comparison.
+- **Crop and geometry:** freeform crop with draggable edges/corners, crop presets and aspect ratios, auto-crop, perspective correction, straighten, rotate in 90° and fine increments, horizontal/vertical flip, and reset/restore.
+- **Resize and output geometry:** resize by pixels, percentage or physical dimensions; selectable output resolution/DPI; preserve aspect ratio by default and show resulting dimensions.
+- **Color and image tuning:** Original, Color, Grayscale, Black & White, Document and Whiteboard modes; brightness/exposure, contrast, saturation, highlights, shadows, sharpness and denoise controls; values must be adjustable and reflected in the live preview.
+- **Paper and page setup:** A0, A1, A2, A3, A4, A5, A6, Letter, Legal, Executive and Custom; portrait/landscape; show page dimensions and fit/crop behavior in the preview.
+- **Advanced workflow:** undo, redo, reset, compare with original, per-page edit state, and versioned edit recipes. Multi-page batch application can be added after single-page operations are reliable.
+- **Non-destructive invariant:** the captured original remains immutable. Editor changes are stored as an edit recipe and rendered preview/derivative; never overwrite the source JPEG.
+- **Usability:** editing controls are grouped into discoverable tool sections (Crop, Adjust, Color, Resize, Paper, More), remain reachable without hiding the live canvas, and support compact phone layouts and accessibility labels.
 
 ### Output and management
 - **Export:** PDF/JPEG, paper size/orientation, resolution/compression, color mode, local save, Android share sheet, progress and recoverable errors.
@@ -53,8 +60,9 @@ Manual capture remains available when auto-capture is disabled, times out, detec
 
 ## Stage 1 implementation notes (current branch baseline)
 
-- Camera, Page List and Page Preview are distinct in-feature routes; Add Page opens Camera directly and approval returns to Page List.
+- Camera, Page List and Page Preview are distinct in-feature routes; Add Page opens Camera directly and approval returns to Page List. These destinations must remain intact when transient app chrome auto-hides.
 - Camera controls are hosted in a fixed preview overlay; the camera root does not use a vertical scroll container, and the preview takes the remaining viewport height.
+- Header and navigation are transient app chrome: auto-hide/reveal them on inactivity and user interaction without removing, bypassing, or merging the Camera, Page Preview, Page List or Editor destinations.
 - Automatic capture eligibility is distinct from the presence of advisory quality warnings. Current initial thresholds are sharpness ≥ 0.022, glare ratio ≤ 0.12, mean exposure 0.10–0.96 and boundary confidence ≥ 0.48. These are heuristics requiring physical-device calibration, not universal image-quality guarantees.
 - Severe blur, glare, exposure and unreliable boundary remain automatic-capture blockers. Manual capture remains independently available when the camera is ready.
 - Regression tests cover advisory-warning tolerance and severe-quality rejection.
