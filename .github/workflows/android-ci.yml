@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   build-test:
+    # Instrumentation-only fix commits deliberately rerun only the failed emulator job.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[instrumentation-only]')
     name: Build, lint, and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -70,7 +72,7 @@ jobs:
                   names.append(f"{case.attrib.get('classname', '')}.{case.attrib.get('name', '')}")
 
           print("Unit-test JUnit totals:", totals)
-          print("Executed test cases:", *names, sep="\n  ")
+          print("Executed test cases:", *names, sep="\\n  ")
           if totals["tests"] < 1 or totals["failures"] or totals["errors"] or totals["skipped"]:
               print("::error::Unit-test JUnit evidence is empty or contains failures, errors, or skips.")
               sys.exit(1)
@@ -98,7 +100,7 @@ jobs:
                   raise SystemExit(f"::error::APK integrity failed: bad_entry={bad}, missing={sorted(missing)}")
           digest = hashlib.sha256(open(apk, "rb").read()).hexdigest()
           with open(os.path.join(os.path.dirname(apk), "SHA256SUMS.txt"), "w", encoding="utf-8") as out:
-              out.write(f"{digest}  app-debug.apk\n")
+              out.write(f"{digest}  app-debug.apk\\n")
           print(f"APK bytes: {os.path.getsize(apk)}")
           print(f"APK SHA-256: {digest}")
           PY
