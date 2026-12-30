@@ -57,11 +57,11 @@ class AutoHideChromeInstrumentedTest {
         }
 
         rule.onNodeWithText("chrome-visible").assertIsDisplayed()
-        // The first frame commits composition and launches LaunchedEffect. The second
-        // delivers the initial withFrameNanos timestamp; only then measure inactivity.
+        // Commit composition and establish the timer's initial frame timestamp.
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-        rule.mainClock.advanceTimeBy(351L, ignoreFrameDuration = true)
+        // Match the focused timer test: deliver every frame while time advances.
+        rule.mainClock.advanceTimeBy(400L)
         rule.waitForIdle()
         assertTrue(
             rule.onAllNodesWithText("chrome-visible").fetchSemanticsNodes().isEmpty()
@@ -74,7 +74,7 @@ class AutoHideChromeInstrumentedTest {
         // initial frame timestamp is consumed and the second inactivity interval begins.
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-        rule.mainClock.advanceTimeBy(351L, ignoreFrameDuration = true)
+        rule.mainClock.advanceTimeBy(400L)
         rule.waitForIdle()
         assertTrue(
             rule.onAllNodesWithText("chrome-visible").fetchSemanticsNodes().isEmpty()
