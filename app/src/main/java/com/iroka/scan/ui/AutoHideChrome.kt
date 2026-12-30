@@ -8,10 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.delay
 
 data class AutoHideChromeState(
     val visible: Boolean,
@@ -32,7 +32,14 @@ fun rememberAutoHideChrome(timeoutMillis: Long = 2_800L): AutoHideChromeState {
 
     LaunchedEffect(activityCount, timeoutMillis) {
         visible = true
-        delay(timeoutMillis)
+        val timeoutNanos = timeoutMillis.coerceAtLeast(0L) * 1_000_000L
+        var elapsedNanos = 0L
+        var previousFrameNanos = withFrameNanos { it }
+        while (elapsedNanos < timeoutNanos) {
+            val frameNanos = withFrameNanos { it }
+            elapsedNanos += (frameNanos - previousFrameNanos).coerceAtLeast(0L)
+            previousFrameNanos = frameNanos
+        }
         visible = false
     }
     return AutoHideChromeState(visible = visible, onActivity = onActivity)
