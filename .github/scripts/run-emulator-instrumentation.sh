@@ -71,8 +71,8 @@ wait_for_android_services
 run_instrumentation() {
   local attempt="$1"
   local logfile="$LOG_DIR/instrumentation-attempt-$attempt.log"
-  echo "Starting connected instrumentation attempt $attempt."
-  if ./gradlew --console=plain :app:connectedDebugAndroidTest 2>&1 | tee "$logfile"; then
+  echo "Starting connected instrumentation attempt $attempt (20-minute limit)."
+  if timeout --signal=TERM --kill-after=60s 20m ./gradlew --console=plain :app:connectedDebugAndroidTest 2>&1 | tee "$logfile"; then
     # Gradle can exit successfully even when the emulator's PackageManager
     # disappears before APK installation. Treat zero/partial JUnit output as
     # an attempt failure so the controlled recovery branch can run.
@@ -95,7 +95,11 @@ PY
     fi
     return 0
   else
-    return $?
+    local status=$?
+    if [[ "$status" -eq 124 ]]; then
+      echo "::error::Instrumentation attempt $attempt exceeded its 20-minute limit." | tee -a "$logfile"
+    fi
+    return "$status"
   fi
 }
 
@@ -106,11 +110,11 @@ else
 fi
 
 if [[ "$instrumentation_status" -ne 0 ]] \
-  && grep -Eqi "Can't find service: package|Failure calling service package|Broken pipe \(32\)|Instrumentation run failed due to failed to attach|failed to attach" \
+  && grep -Eqi "Can't find service: package|Failure calling service package|Broken pipe \\(32\\)|Instrumentation run failed due to failed to attach|failed to attach|exceeded its 20-minute limit" \
     "$LOG_DIR/instrumentation-attempt-1.log"; then
-  echo "::warning::Emulator instrumentation could not attach to the test process. Capturing diagnostics and performing one controlled emulator recovery."
-  capture_diagnostics "package service lost during first instrumentation attempt"
-
+  echo "::warning::Emulator instrumentation could not attach to the test process or exceeded its bounded attempt. Capturing diagnostics and performing one controlled emulator recovery."
+  capture_diagnostics "package service lost or instrumentation attempt timed out"
+  
   adb -s "$DEVICE" reboot || true
   adb -s "$DEVICE" wait-for-device
   wait_for_boot

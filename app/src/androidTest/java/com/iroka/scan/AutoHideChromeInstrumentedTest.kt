@@ -7,7 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -20,6 +20,15 @@ import org.junit.Test
 class AutoHideChromeInstrumentedTest {
     @get:Rule
     val rule = createComposeRule()
+
+    private fun advanceUntilHidden(text: String) {
+        // Drive the Compose frame clock until the timeout effect has committed
+        // its visibility change; do not assume the effect started on a fixed frame.
+        rule.mainClock.advanceTimeUntil(timeoutMillis = 1_000L) {
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+        }
+        rule.waitForIdle()
+    }
 
     @Test
     fun timerOnlyHidesChromeAfterTimeoutWhenFramesAdvanceNormally() {
@@ -57,25 +66,25 @@ class AutoHideChromeInstrumentedTest {
         }
 
         rule.onNodeWithText("chrome-visible").assertIsDisplayed()
-        // Commit composition and establish the timer's initial frame timestamp.
+        // Commit composition and allow the launched timeout and pointer observer
+        // to enter their frame/event scopes before advancing virtual time.
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-        // Match the focused timer test: deliver every frame while time advances.
-        rule.mainClock.advanceTimeBy(400L)
-        rule.waitForIdle()
+        advanceUntilHidden("chrome-visible")
         assertTrue(
             rule.onAllNodesWithText("chrome-visible").fetchSemanticsNodes().isEmpty()
         )
 
         // Exercise the real pointer observer; do not call onActivity directly.
         rule.onNodeWithText("tap-content").performTouchInput { click() }
-        rule.onNodeWithText("chrome-visible").assertIsDisplayed()
-        // The activity update must recompose and restart LaunchedEffect before its
-        // initial frame timestamp is consumed and the second inactivity interval begins.
-        rule.mainClock.advanceTimeByFrame()
-        rule.mainClock.advanceTimeByFrame()
-        rule.mainClock.advanceTimeBy(400L)
         rule.waitForIdle()
+        rule.onNodeWithText("chrome-visible").assertIsDisplayed()
+
+        // The observed press restarts LaunchedEffect. Advance until that restarted
+        // timeout hides chrome again, rather than assuming a fixed start frame.
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        advanceUntilHidden("chrome-visible")
         assertTrue(
             rule.onAllNodesWithText("chrome-visible").fetchSemanticsNodes().isEmpty()
         )
