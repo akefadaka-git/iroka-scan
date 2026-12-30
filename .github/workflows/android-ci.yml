@@ -148,6 +148,9 @@ jobs:
 
       - name: Run connected instrumentation tests on API 34 Android Test Device
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Hosted Ubuntu runners lack KVM; explicitly permit the emulator's TCG mode.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           arch: x86_64
