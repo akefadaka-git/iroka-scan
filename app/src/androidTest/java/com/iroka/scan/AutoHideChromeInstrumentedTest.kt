@@ -22,6 +22,28 @@ class AutoHideChromeInstrumentedTest {
     val rule = createComposeRule()
 
     @Test
+    fun timerOnlyHidesChromeAfterTimeoutWhenFramesAdvanceNormally() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val chrome = rememberAutoHideChrome(timeoutMillis = 350L)
+            if (chrome.visible) Text("timer-only-chrome-visible")
+        }
+
+        rule.onNodeWithText("timer-only-chrome-visible").assertIsDisplayed()
+        // Commit composition, then deliver the initial withFrameNanos timestamp.
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        // Advance through ordinary frame callbacks rather than a single clock jump.
+        rule.mainClock.advanceTimeBy(400L)
+        rule.waitForIdle()
+
+        assertTrue(
+            rule.onAllNodesWithText("timer-only-chrome-visible")
+                .fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    @Test
     fun chromeHidesAfterInactivityAndReturnsOnContentTap() {
         rule.mainClock.autoAdvance = false
         rule.setContent {
