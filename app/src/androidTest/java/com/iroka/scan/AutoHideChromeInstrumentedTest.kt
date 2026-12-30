@@ -35,7 +35,9 @@ class AutoHideChromeInstrumentedTest {
         }
 
         rule.onNodeWithText("chrome-visible").assertIsDisplayed()
-        // Start the LaunchedEffect timer on a known Compose frame before measuring inactivity.
+        // The first frame commits composition and launches LaunchedEffect. The second
+        // delivers the initial withFrameNanos timestamp; only then measure inactivity.
+        rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeBy(351L, ignoreFrameDuration = true)
         rule.waitForIdle()
@@ -46,7 +48,9 @@ class AutoHideChromeInstrumentedTest {
         // Exercise the real pointer observer; do not call onActivity directly.
         rule.onNodeWithText("tap-content").performTouchInput { click() }
         rule.onNodeWithText("chrome-visible").assertIsDisplayed()
-        // activityCount restarts the timer; establish its first frame before advancing time.
+        // The activity update must recompose and restart LaunchedEffect before its
+        // initial frame timestamp is consumed and the second inactivity interval begins.
+        rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeBy(351L, ignoreFrameDuration = true)
         rule.waitForIdle()
