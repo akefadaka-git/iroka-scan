@@ -27,6 +27,12 @@ class MultiPageSession {
         mutablePages[i] = mutablePages[i].copy(rotationDegrees = (mutablePages[i].rotationDegrees + degrees).mod(360))
         return true
     }
+    fun resetRotation(id: String): Boolean {
+        val index = mutablePages.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        mutablePages[index] = mutablePages[index].copy(rotationDegrees = 0)
+        return true
+    }
     fun move(from: Int, to: Int) {
         require(from in mutablePages.indices && to in mutablePages.indices)
         mutablePages.add(to, mutablePages.removeAt(from))

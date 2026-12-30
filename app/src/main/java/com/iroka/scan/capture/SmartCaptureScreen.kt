@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -233,6 +234,10 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             onBack = { editorPageId = null; workspaceRoute = "PAGE_LIST" },
             onRotate = { degrees ->
                 session.rotate(editorPage.id, degrees)
+                pages = session.pages
+            },
+            onResetRotation = {
+                session.resetRotation(editorPage.id)
                 pages = session.pages
             },
         )
@@ -756,70 +761,58 @@ private fun decodeSampledBitmap(path: String, maxDimension: Int): Bitmap? {
 }
 
 @Composable
-private fun PageEditorEntryScreen(page: CapturedPage, pageNumber: Int, onBack: () -> Unit, onRotate: (Int) -> Unit) {
+fun PageEditorEntryScreen(
+    page: CapturedPage,
+    pageNumber: Int,
+    onBack: () -> Unit,
+    onRotate: (Int) -> Unit,
+    onResetRotation: () -> Unit,
+) {
     val bitmap by rememberSampledBitmap(page.originalPath, 2200)
-    val chrome = rememberAutoHideChrome()
-    Box(
-        Modifier.fillMaxSize()
-            .background(Color.Black)
-            .observeAutoHideChrome(chrome.onActivity),
-    ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "Page $pageNumber editor source",
-                modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() },
-                contentScale = ContentScale.Fit,
-            )
-        } else {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Surface(Modifier.fillMaxWidth(), color = Color(0xFF111827)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onBack) { Text("← Back", color = Color.White) }
+                Text("Page editor · Page $pageNumber", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap!!.asImageBitmap(),
+                    contentDescription = "Page $pageNumber image, rotated ${page.rotationDegrees} degrees",
+                    modifier = Modifier.fillMaxSize().padding(8.dp)
+                        .graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }
+                        .testTag("editor.page-image"),
+                    contentScale = ContentScale.Fit,
+                )
+            } else {
                 Text("Loading captured photograph…", color = Color.White)
             }
         }
-        AnimatedVisibility(
-            visible = chrome.visible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter),
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                color = Color.Black.copy(alpha = 0.62f),
-                shape = MaterialTheme.shapes.extraLarge,
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onBack) { Text("← Back", color = Color.White) }
-                    Text("Page editor · Page $pageNumber", color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Surface(Modifier.fillMaxWidth(), color = Color(0xFF111827)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("EDIT CONTROLS", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.82f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { onRotate(90) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.rotate"),
+                    ) { Text("Rotate 90°") }
+                    OutlinedButton(
+                        onClick = onResetRotation,
+                        enabled = page.rotationDegrees != 0,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.reset"),
+                    ) { Text("Reset") }
                 }
-            }
-        }
-        AnimatedVisibility(
-            visible = chrome.visible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                color = Color.Black.copy(alpha = 0.62f),
-                shape = MaterialTheme.shapes.extraLarge,
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onRotate(90) }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
-                        OutlinedButton(onClick = { onRotate(-page.rotationDegrees) }, enabled = page.rotationDegrees != 0, modifier = Modifier.weight(1f)) { Text("Reset") }
-                    }
-                    Text(
-                        "Original JPEG remains read-only. Editing tools will be added in the next editor milestone.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.82f),
-                    )
-                }
+                Text(
+                    "Rotation: ${page.rotationDegrees}° · Original JPEG remains unchanged.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.82f),
+                )
             }
         }
     }
 }
-

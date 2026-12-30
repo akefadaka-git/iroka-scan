@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MultiPageSessionTest {
+    @Test fun resetRotationRestoresOriginalOrientationAndPreservesSource() {
+        val session = MultiPageSession()
+        val page = CapturedPage(originalPath = "immutable-original.jpg", geometry = null)
+        session.add(page)
+        assertTrue(session.rotate(page.id, 90))
+        assertTrue(session.rotate(page.id, 90))
+        assertEquals(180, session.pages.single().rotationDegrees)
+        assertTrue(session.resetRotation(page.id))
+        val restored = session.pages.single()
+        assertEquals(0, restored.rotationDegrees)
+        assertEquals("immutable-original.jpg", restored.originalPath)
+        assertTrue(session.resetRotation(page.id))
+        assertFalse(session.resetRotation("missing-page"))
+    }
+
     @Test fun supportsRetakeDeleteRotateAndReorder() {
         val session = MultiPageSession()
         val first = CapturedPage(originalPath="a.jpg",geometry=null)
