@@ -22,12 +22,22 @@ class AutoHideChromeInstrumentedTest {
     val rule = createComposeRule()
 
     private fun advanceUntilHidden(text: String) {
-        // Drive the Compose frame clock until the timeout effect has committed
-        // its visibility change; do not assume the effect started on a fixed frame.
-        rule.mainClock.advanceTimeUntil(timeoutMillis = 1_000L) {
-            rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+        // Compose clock predicates execute on the UI thread, where semantics
+        // synchronization is forbidden. Advance the virtual clock in bounded
+        // increments, then inspect semantics from the test thread.
+        var elapsedMillis = 0L
+        while (
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() &&
+            elapsedMillis < 1_000L
+        ) {
+            rule.mainClock.advanceTimeBy(50L)
+            elapsedMillis += 50L
         }
         rule.waitForIdle()
+        assertTrue(
+            "Expected '$text' to disappear within 1,000 ms of virtual time",
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+        )
     }
 
     @Test
