@@ -9,7 +9,8 @@ data class CapturedPage(
     val rotationDegrees: Int = 0,
 )
 
-class MultiPageSession {
+class MultiPageSession(initialPages: List<CapturedPage> = emptyList()) {
+    init { mutablePages.addAll(initialPages) }
     private val mutablePages = mutableListOf<CapturedPage>()
     val pages: List<CapturedPage> get() = mutablePages.toList()
     fun add(page: CapturedPage) { mutablePages.add(page) }

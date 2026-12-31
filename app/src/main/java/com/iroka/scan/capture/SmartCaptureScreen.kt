@@ -69,8 +69,12 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     val executor = remember { Executors.newSingleThreadExecutor() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val detector = remember { DocumentEdgeDetector() }
-    val session = remember { MultiPageSession() }
-    var workspaceRoute by rememberSaveable { mutableStateOf("CAMERA") }
+    val sessionRepository = remember(context) { DocumentSessionRepository(context) }
+    val restoredSession = remember(sessionRepository) { sessionRepository.restore() }
+    val session = remember(sessionRepository) { MultiPageSession(restoredSession.pages) }
+    var workspaceRoute by rememberSaveable {
+        mutableStateOf(if (restoredSession.pages.isNotEmpty()) "PAGE_LIST" else "CAMERA")
+    }
     val autoCaptureFlag = remember { AtomicBoolean(true) }
     val autoCaptureGate = remember { AutoCaptureGate() }
     var pages by remember { mutableStateOf(session.pages) }
@@ -87,14 +91,18 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     var captureBusy by remember { mutableStateOf(false) }
     var autoCaptureEnabled by remember { mutableStateOf(true) }
     var retakePageId by remember { mutableStateOf<String?>(null) }
-    var pendingPage by remember { mutableStateOf<CapturedPage?>(null) }
-    var pendingRetakeTarget by remember { mutableStateOf<String?>(null) }
+    var pendingPage by remember { mutableStateOf(restoredSession.pendingPage) }
+    var pendingRetakeTarget by remember { mutableStateOf(restoredSession.pendingRetakeTarget) }
     var showPostApprovalActions by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var flashAvailable by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
     var lightingMode by remember { mutableStateOf("Auto") }
     val cameraChrome = rememberAutoHideChrome()
+
+    fun persistSession() {
+        sessionRepository.save(session.pages, pendingPage, pendingRetakeTarget)
+    }
 
     fun applyLightingMode(mode: String) {
         val activeCamera = camera ?: return
@@ -134,6 +142,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 if (copied > 0L) {
                     pendingPage = CapturedPage(originalPath = file.absolutePath, geometry = null)
                     pendingRetakeTarget = null
+                    persistSession()
                     showPostApprovalActions = false
                     onMessage("Image imported. Review it before adding it to the document.")
                 } else onMessage("The selected image could not be read.")
@@ -155,6 +164,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 val page = CapturedPage(originalPath = file.absolutePath, geometry = detection.quad)
                 pendingPage = page
                 pendingRetakeTarget = retakePageId
+                persistSession()
                 retakePageId = null
                 captureBusy = false
                 showPostApprovalActions = false
@@ -176,6 +186,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         selectedPageId = if (target != null && pages.any { it.id == target }) target else page.id
         pendingPage = null
         pendingRetakeTarget = null
+        persistSession()
         showPostApprovalActions = false
         workspaceRoute = "PAGE_LIST"
         detector.reset()
@@ -211,9 +222,22 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             onAddPage = { retakePageId = null; beginNextPage() },
             onSelectPage = { selectedPageId = it; workspaceRoute = "PAGE_PREVIEW" },
             onRetake = { retakePageId = it; workspaceRoute = "CAMERA"; onMessage("Retake selected. Capture a replacement page.") },
-            onDelete = { id -> session.delete(id); pages = session.pages; if (selectedPageId == id) selectedPageId = pages.lastOrNull()?.id },
-            onRotate = { id -> session.rotate(id, 90); pages = session.pages },
-            onMove = { from, to -> session.move(from, to); pages = session.pages },
+            onDelete = { id ->
+                session.delete(id)
+                pages = session.pages
+                if (selectedPageId == id) selectedPageId = pages.lastOrNull()?.id
+                persistSession()
+            },
+            onRotate = { id ->
+                session.rotate(id, 90)
+                pages = session.pages
+                persistSession()
+            },
+            onMove = { from, to ->
+                session.move(from, to)
+                pages = session.pages
+                persistSession()
+            },
             onFinish = { id -> editorPageId = id; workspaceRoute = "EDITOR" },
         )
         return
@@ -235,10 +259,12 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             onRotate = { degrees ->
                 session.rotate(editorPage.id, degrees)
                 pages = session.pages
+                persistSession()
             },
             onResetRotation = {
                 session.resetRotation(editorPage.id)
                 pages = session.pages
+                persistSession()
             },
         )
         return
@@ -267,6 +293,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                 pendingPage?.let { File(it.originalPath).delete() }
                 pendingPage = null
                 pendingRetakeTarget = null
+                persistSession()
                 retakePageId = target
                 showPostApprovalActions = false
                 detector.reset()
