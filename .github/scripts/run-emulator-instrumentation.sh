@@ -84,8 +84,8 @@ wait_for_android_services() {
   return 1
 }
 
-# Returns 0 for a clean five-test pass, 10 for a genuine application test
-# failure with all five test cases executed, and 20 for incomplete or
+# Returns 0 for a clean six-test pass, 10 for a genuine application test
+# failure with all six test cases executed, and 20 for incomplete or
 # unavailable instrumentation (emulator/Gradle infrastructure failure).
 analyze_junit() {
   python3 - <<'PY'
@@ -114,11 +114,11 @@ for path in paths:
 
 print("Instrumentation JUnit totals:", totals)
 print("Executed test cases:", *names, sep="\n  ")
-if totals["tests"] != 5:
-    print(f"::error::INFRASTRUCTURE_FAILURE: expected 5 application instrumentation tests, observed {totals['tests']}; this is not classified as an application assertion failure.")
+if totals["tests"] != 6:
+    print(f"::error::INFRASTRUCTURE_FAILURE: expected 6 application instrumentation tests, observed {totals['tests']}; this is not classified as an application assertion failure.")
     sys.exit(20)
 if totals["failures"] or totals["errors"] or totals["skipped"]:
-    print("::error::APPLICATION_TEST_FAILURE: all five tests were discovered, but at least one assertion/test failed or was skipped.")
+    print("::error::APPLICATION_TEST_FAILURE: all six tests were discovered, but at least one assertion/test failed or was skipped.")
     sys.exit(10)
 sys.exit(0)
 PY
@@ -149,7 +149,7 @@ run_instrumentation() {
   if [[ "$gradle_status" -eq 124 ]]; then
     echo "::error::INFRASTRUCTURE_FAILURE: instrumentation attempt $attempt exceeded its 20-minute limit."
   elif [[ "$gradle_status" -ne 0 ]]; then
-    echo "::error::INFRASTRUCTURE_FAILURE: Gradle connected instrumentation exited $gradle_status without a complete five-test JUnit result."
+    echo "::error::INFRASTRUCTURE_FAILURE: Gradle connected instrumentation exited $gradle_status without a complete six-test JUnit result."
   fi
   return 20
 }
@@ -174,7 +174,7 @@ if [[ "$instrumentation_status" -eq 10 ]]; then
   exit 10
 fi
 
-echo "::warning::Instrumentation did not produce a complete five-test result. Recovering the host ADB transport without rebooting the runner-managed AVD."
+echo "::warning::Instrumentation did not produce a complete six-test result. Recovering the host ADB transport without rebooting the runner-managed AVD."
 capture_diagnostics "first instrumentation attempt infrastructure failure"
 
 # The prior runner-managed AVD reboot left ddmlib unable to read its API level.
@@ -201,5 +201,5 @@ if [[ "$instrumentation_status" -eq 10 ]]; then
 fi
 
 capture_diagnostics "second instrumentation attempt infrastructure failure"
-mark_infrastructure_failure "Instrumentation could not complete all five tests after one ADB-only recovery. See both attempt logs and emulator diagnostics; this is an infrastructure failure, not an application assertion result."
+mark_infrastructure_failure "Instrumentation could not complete all six tests after one ADB-only recovery. See both attempt logs and emulator diagnostics; this is an infrastructure failure, not an application assertion result."
 exit 20
