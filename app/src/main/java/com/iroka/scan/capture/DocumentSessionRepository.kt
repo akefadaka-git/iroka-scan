@@ -52,7 +52,7 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
 
     private fun encode(snapshot: DocumentSessionSnapshot): String {
         val properties = Properties()
-        properties.setProperty("schema", "1")
+        properties.setProperty("schema", "2")
         properties.setProperty("page.count", snapshot.pages.size.toString())
         snapshot.pages.forEachIndexed { index, page -> writePage(properties, "page.$index", page) }
         properties.setProperty("pending.present", (snapshot.pendingPage != null).toString())
@@ -63,7 +63,8 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
 
     private fun decode(encoded: String): DocumentSessionSnapshot {
         val properties = Properties().apply { load(StringReader(encoded)) }
-        require(properties.getProperty("schema") == "1") { "Unsupported document session schema" }
+        val schema = properties.getProperty("schema")?.toIntOrNull()
+        require(schema == 1 || schema == 2) { "Unsupported document session schema" }
         val count = properties.getProperty("page.count")?.toIntOrNull() ?: 0
         require(count in 0..10_000) { "Invalid page count" }
         val pages = (0 until count).map { readPage(properties, "page.$it") }
@@ -75,6 +76,9 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
         properties.setProperty("$prefix.id", page.id)
         properties.setProperty("$prefix.path", page.originalPath)
         properties.setProperty("$prefix.rotation", page.rotationDegrees.toString())
+        properties.setProperty("$prefix.brightness", page.brightness.toString())
+        properties.setProperty("$prefix.contrast", page.contrast.toString())
+        properties.setProperty("$prefix.colorMode", page.colorMode)
         val quad = page.geometry
         properties.setProperty("$prefix.geometry.present", (quad != null).toString())
         if (quad != null) {
@@ -91,6 +95,9 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
         val id = requireNotNull(properties.getProperty("$prefix.id"))
         val path = requireNotNull(properties.getProperty("$prefix.path"))
         val rotation = properties.getProperty("$prefix.rotation")?.toIntOrNull() ?: 0
+        val brightness = properties.getProperty("$prefix.brightness")?.toFloatOrNull() ?: 0f
+        val contrast = properties.getProperty("$prefix.contrast")?.toFloatOrNull() ?: 1f
+        val colorMode = properties.getProperty("$prefix.colorMode") ?: "original"
         require(rotation in setOf(0, 90, 180, 270)) { "Invalid page rotation" }
         val geometry = if (properties.getProperty("$prefix.geometry.present") == "true") {
             fun point(index: Int) = NormalizedPoint(
@@ -100,6 +107,6 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
             DocumentQuad(point(0), point(1), point(2), point(3),
                 requireNotNull(properties.getProperty("$prefix.geometry.confidence")).toFloat())
         } else null
-        return CapturedPage(id = id, originalPath = path, geometry = geometry, rotationDegrees = rotation)
+        return CapturedPage(id = id, originalPath = path, geometry = geometry, rotationDegrees = rotation, brightness = brightness, contrast = contrast, colorMode = colorMode)
     }
 }
