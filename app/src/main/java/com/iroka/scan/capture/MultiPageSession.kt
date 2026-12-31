@@ -7,12 +7,25 @@ data class CapturedPage(
     val originalPath: String,
     val geometry: DocumentQuad?,
     val rotationDegrees: Int = 0,
+    val brightness: Float = 0f,
+    val contrast: Float = 1f,
+    val colorMode: String = "original",
 )
 
 class MultiPageSession(initialPages: List<CapturedPage> = emptyList()) {
     private val mutablePages = initialPages.toMutableList()
     val pages: List<CapturedPage> get() = mutablePages.toList()
     fun add(page: CapturedPage) { mutablePages.add(page) }
+    fun update(page: CapturedPage): Boolean {
+        val index = mutablePages.indexOfFirst { it.id == page.id }
+        if (index < 0) return false
+        require(page.rotationDegrees in setOf(0, 90, 180, 270))
+        require(page.brightness in -100f..100f)
+        require(page.contrast in 0.5f..2f)
+        require(page.colorMode in setOf("original", "grayscale", "black_white"))
+        mutablePages[index] = page
+        return true
+    }
     fun delete(id: String): Boolean = mutablePages.removeAll { it.id == id }
     fun retake(id: String, replacement: CapturedPage): Boolean {
         val index = mutablePages.indexOfFirst { it.id == id }
