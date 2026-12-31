@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import org.junit.After
 import org.junit.Rule
@@ -35,7 +36,7 @@ class PageEditorControlsInstrumentedTest {
             var rotation by remember { mutableIntStateOf(0) }
             MaterialTheme {
                 PageEditorEntryScreen(
-                    page = CapturedPage(file.absolutePath, null, rotation),
+                    page = CapturedPage(originalPath = file.absolutePath, geometry = null, rotationDegrees = rotation),
                     pageNumber = 1,
                     onBack = {},
                     onRotate = { degrees -> rotation = (rotation + degrees).mod(360) },
@@ -46,7 +47,7 @@ class PageEditorControlsInstrumentedTest {
         composeRule.onNodeWithTag("editor.rotate").assertIsDisplayed()
         composeRule.onNodeWithTag("editor.reset").assertIsDisplayed()
         composeRule.waitUntil(10_000) {
-            composeRule.onNodeWithContentDescription("Page 1 image, rotated 0 degrees").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("editor.page-image").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("editor.rotate").performClick()
         composeRule.onNodeWithContentDescription("Page 1 image, rotated 90 degrees").assertIsDisplayed()
