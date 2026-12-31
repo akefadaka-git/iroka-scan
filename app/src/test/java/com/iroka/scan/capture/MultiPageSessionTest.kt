@@ -26,6 +26,23 @@ class MultiPageSessionTest {
         assertFalse(session.resetRotation("missing-page"))
     }
 
+    @Test fun updatePersistsNonDestructiveEditRecipeWithoutChangingSourcePath() {
+        val session = MultiPageSession()
+        val page = CapturedPage(originalPath = "immutable.jpg", geometry = null)
+        session.add(page)
+        val edited = page.copy(brightness = 18f, contrast = 1.35f, colorMode = "grayscale", rotationDegrees = 90)
+        assertTrue(session.update(edited))
+        assertEquals(edited, session.pages.single())
+        assertEquals("immutable.jpg", session.pages.single().originalPath)
+    }
+
+    @Test fun rejectsInvalidEditRecipeValues() {
+        val session = MultiPageSession()
+        val page = CapturedPage(originalPath = "immutable.jpg", geometry = null)
+        session.add(page)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { session.update(page.copy(contrast = 9f)) }
+    }
+
     @Test fun supportsRetakeDeleteRotateAndReorder() {
         val session = MultiPageSession()
         val first = CapturedPage(originalPath="a.jpg",geometry=null)
