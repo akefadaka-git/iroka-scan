@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -159,12 +161,15 @@ fun IrokaScanApp() {
             drawerContent = {
                 ModalDrawerSheet {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text(
-                            text = "IROKA SCAN",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BrandMark(Modifier.size(42.dp).semantics { contentDescription = "IROKA SCAN logo" })
+                            Text(
+                                text = "IROKA SCAN",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "Your document workspace",
@@ -196,17 +201,20 @@ fun IrokaScanApp() {
                     if (selected != AppDestination.SCAN) {
                     TopAppBar(
                         title = {
-                            Column {
-                                Text(
-                                    text = "IROKA SCAN",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = selected.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BrandMark(Modifier.size(32.dp).semantics { contentDescription = "IROKA SCAN logo" })
+                                Column {
+                                    Text(
+                                        text = "IROKA SCAN",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = selected.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         },
                         navigationIcon = {

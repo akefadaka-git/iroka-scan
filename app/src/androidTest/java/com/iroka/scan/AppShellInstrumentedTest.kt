@@ -51,6 +51,7 @@ class AppShellInstrumentedTest {
             useUnmergedTree = true,
         ).assertIsDisplayed()
         composeRule.onNodeWithText("Open scan workspace", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("IROKA SCAN logo").assertCountEquals(1)
     }
 
     @Test

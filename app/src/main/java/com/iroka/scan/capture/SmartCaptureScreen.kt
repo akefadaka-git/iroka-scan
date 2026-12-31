@@ -54,6 +54,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.iroka.scan.ui.observeAutoHideChrome
 import com.iroka.scan.ui.rememberAutoHideChrome
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -209,6 +211,24 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         }
     }
 
+    DisposableEffect(lifecycleOwner, camera) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE ||
+                event == Lifecycle.Event.ON_STOP ||
+                event == Lifecycle.Event.ON_DESTROY
+            ) {
+                runCatching { camera?.cameraControl?.enableTorch(false) }
+                flashEnabled = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { camera?.cameraControl?.enableTorch(false) }
+            flashEnabled = false
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             runCatching { camera?.cameraControl?.enableTorch(false) }
@@ -221,6 +241,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
         PageListScreen(pages, selectedPageId,
             onAddPage = { retakePageId = null; beginNextPage() },
             onSelectPage = { selectedPageId = it; workspaceRoute = "PAGE_PREVIEW" },
+            onEdit = { editorPageId = it; workspaceRoute = "EDITOR" },
             onRetake = { retakePageId = it; workspaceRoute = "CAMERA"; onMessage("Retake selected. Capture a replacement page.") },
             onDelete = { id ->
                 session.delete(id)
@@ -256,13 +277,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
             page = editorPage,
             pageNumber = pages.indexOfFirst { it.id == editorPage.id } + 1,
             onBack = { editorPageId = null; workspaceRoute = "PAGE_LIST" },
-            onRotate = { degrees ->
-                session.rotate(editorPage.id, degrees)
-                pages = session.pages
-                persistSession()
-            },
-            onResetRotation = {
-                session.resetRotation(editorPage.id)
+            onUpdate = { updatedPage ->
+                session.update(updatedPage)
                 pages = session.pages
                 persistSession()
             },
@@ -356,6 +372,8 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
                                                 provider.unbindAll()
                                                 val boundCamera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
                                                 camera = boundCamera
+                                                runCatching { boundCamera.cameraControl.enableTorch(false) }
+                                                flashEnabled = false
                                                 flashAvailable = boundCamera.cameraInfo.hasFlashUnit()
                                                 applyLightingMode(lightingMode)
                                                 if (!flashAvailable) flashEnabled = false
@@ -512,6 +530,7 @@ private fun PageListScreen(
     selectedPageId: String?,
     onAddPage: () -> Unit,
     onSelectPage: (String) -> Unit,
+    onEdit: (String) -> Unit,
     onRetake: (String) -> Unit,
     onDelete: (String) -> Unit,
     onRotate: (String) -> Unit,
@@ -540,6 +559,7 @@ private fun PageListScreen(
                                 Text("Page ${index + 1}", style = MaterialTheme.typography.titleSmall)
                                 Text(if (selectedPageId == page.id) "Selected" else "Tap to preview", style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { onEdit(page.id) }) { Text("Edit") }
                                     TextButton(onClick = { onRetake(page.id) }) { Text("Retake") }
                                     TextButton(onClick = { onRotate(page.id) }) { Text("Rotate") }
                                     TextButton(onClick = { onDelete(page.id) }) { Text("Delete") }
@@ -739,6 +759,7 @@ private fun CapturedPagePreview(page: CapturedPage, pageNumber: Int) {
                 contentDescription = "Full captured page $pageNumber",
                 modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() },
                 contentScale = ContentScale.Fit,
+                colorFilter = pageColorFilter(page),
             )
         } else {
             Text("Loading captured photograph…", color = Color.White)
@@ -758,7 +779,7 @@ private fun PageThumbnail(page: CapturedPage, selected: Boolean) {
         Box(contentAlignment = Alignment.Center) {
             if (bitmap != null) {
                 Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = null,
-                    modifier = Modifier.fillMaxSize().padding(2.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }, contentScale = ContentScale.Fit)
+                    modifier = Modifier.fillMaxSize().padding(2.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }, contentScale = ContentScale.Fit, colorFilter = pageColorFilter(page))
             } else Text("…", style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -787,58 +808,81 @@ private fun decodeSampledBitmap(path: String, maxDimension: Int): Bitmap? {
     })
 }
 
+private fun pageColorFilter(page: CapturedPage): androidx.compose.ui.graphics.ColorFilter {
+    val contrast = (page.contrast * if (page.colorMode == "black_white") 2.35f else 1f).coerceIn(0.5f, 4.7f)
+    val offset = 128f * (1f - contrast) + page.brightness * 1.25f
+    val gray = page.colorMode != "original"
+    val red = if (gray) 0.299f else 1f
+    val green = if (gray) 0.587f else 0f
+    val blue = if (gray) 0.114f else 0f
+    val matrix = androidx.compose.ui.graphics.ColorMatrix(
+        floatArrayOf(
+            red * contrast, green * contrast, blue * contrast, 0f, offset,
+            (if (gray) 0.299f else 0f) * contrast, (if (gray) 0.587f else 1f) * contrast, (if (gray) 0.114f else 0f) * contrast, 0f, offset,
+            (if (gray) 0.299f else 0f) * contrast, (if (gray) 0.587f else 1f) * contrast, (if (gray) 0.114f else 0f) * contrast, 0f, offset,
+            0f, 0f, 0f, 1f, 0f,
+        )
+    )
+    return androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix)
+}
+
 @Composable
 fun PageEditorEntryScreen(
     page: CapturedPage,
     pageNumber: Int,
     onBack: () -> Unit,
-    onRotate: (Int) -> Unit,
-    onResetRotation: () -> Unit,
+    onUpdate: (CapturedPage) -> Unit,
 ) {
     val bitmap by rememberSampledBitmap(page.originalPath, 2200)
+    var activeTool by rememberSaveable(page.id) { mutableStateOf("Adjust") }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Surface(Modifier.fillMaxWidth(), color = Color(0xFF111827)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onBack) { Text("← Back", color = Color.White) }
-                Text("Page editor · Page $pageNumber", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("← Pages", color = Color.White) }
+                Column(Modifier.weight(1f)) {
+                    Text("Editor · Page $pageNumber", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text("Non-destructive edits · original preserved", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = "Page $pageNumber image, rotated ${page.rotationDegrees} degrees",
-                    modifier = Modifier.fillMaxSize().padding(8.dp)
-                        .graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }
-                        .testTag("editor.page-image"),
+                    contentDescription = "Page $pageNumber image, rotated ${page.rotationDegrees} degrees, ${page.colorMode} mode",
+                    modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }.testTag("editor.page-image"),
                     contentScale = ContentScale.Fit,
+                    colorFilter = pageColorFilter(page),
                 )
-            } else {
-                Text("Loading captured photograph…", color = Color.White)
-            }
+            } else Text("Loading captured photograph…", color = Color.White)
         }
-        Surface(Modifier.fillMaxWidth(), color = Color(0xFF111827)) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("EDIT CONTROLS", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.82f))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { onRotate(90) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.rotate"),
-                    ) { Text("Rotate 90°") }
-                    OutlinedButton(
-                        onClick = onResetRotation,
-                        enabled = page.rotationDegrees != 0,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.reset"),
-                    ) { Text("Reset") }
+        Surface(Modifier.fillMaxWidth().heightIn(max = 236.dp), color = Color(0xFF111827)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("EDIT TOOLS", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.82f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Adjust", "Color", "Rotate").forEach { tool ->
+                        FilterChip(selected = activeTool == tool, onClick = { activeTool = tool }, label = { Text(tool) }, modifier = Modifier.testTag("editor.tool.$tool"))
+                    }
                 }
-                Text(
-                    "Rotation: ${page.rotationDegrees}° · Original JPEG remains unchanged.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.82f),
-                )
+                when (activeTool) {
+                    "Adjust" -> {
+                        Text("Brightness  ·  ${page.brightness.toInt()}", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Slider(value = page.brightness, onValueChange = { onUpdate(page.copy(brightness = it)) }, valueRange = -100f..100f, modifier = Modifier.fillMaxWidth().testTag("editor.brightness"))
+                        Text("Contrast  ·  ${"%.2f".format(java.util.Locale.ROOT, page.contrast)}×", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Slider(value = page.contrast, onValueChange = { onUpdate(page.copy(contrast = it)) }, valueRange = 0.5f..2f, modifier = Modifier.fillMaxWidth().testTag("editor.contrast"))
+                    }
+                    "Color" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = page.colorMode == "original", onClick = { onUpdate(page.copy(colorMode = "original")) }, label = { Text("Original") }, modifier = Modifier.testTag("editor.mode.original"))
+                        FilterChip(selected = page.colorMode == "grayscale", onClick = { onUpdate(page.copy(colorMode = "grayscale")) }, label = { Text("Grayscale") }, modifier = Modifier.testTag("editor.mode.grayscale"))
+                        FilterChip(selected = page.colorMode == "black_white", onClick = { onUpdate(page.copy(colorMode = "black_white")) }, label = { Text("B&W") }, modifier = Modifier.testTag("editor.mode.black-white"))
+                    }
+                    "Rotate" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onUpdate(page.copy(rotationDegrees = (page.rotationDegrees - 90).mod(360))) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.rotate-left")) { Text("Rotate left") }
+                        OutlinedButton(onClick = { onUpdate(page.copy(rotationDegrees = (page.rotationDegrees + 90).mod(360))) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.rotate")) { Text("Rotate right") }
+                        OutlinedButton(onClick = { onUpdate(page.copy(rotationDegrees = 0, brightness = 0f, contrast = 1f, colorMode = "original")) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.reset")) { Text("Reset") }
+                    }
+                }
+                Text("Changes are saved as edit settings. The captured source file is never overwritten.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
             }
         }
     }

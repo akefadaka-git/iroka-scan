@@ -3,7 +3,7 @@ package com.iroka.scan.capture
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,30 +33,38 @@ class PageEditorControlsInstrumentedTest {
         source.recycle()
 
         composeRule.setContent {
-            var rotation by remember { mutableIntStateOf(0) }
+            var page by remember { mutableStateOf(CapturedPage(originalPath = file.absolutePath, geometry = null)) }
             MaterialTheme {
                 PageEditorEntryScreen(
-                    page = CapturedPage(originalPath = file.absolutePath, geometry = null, rotationDegrees = rotation),
+                    page = page,
                     pageNumber = 1,
                     onBack = {},
-                    onRotate = { degrees -> rotation = (rotation + degrees).mod(360) },
-                    onResetRotation = { rotation = 0 },
+                    onUpdate = { updated -> page = updated },
                 )
             }
         }
+        composeRule.onNodeWithTag("editor.tool.Adjust").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.brightness").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.contrast").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.tool.Color").performClick()
+        composeRule.onNodeWithTag("editor.mode.grayscale").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.mode.grayscale").performClick()
+        composeRule.onNodeWithContentDescription("Page 1 image, rotated 0 degrees, grayscale mode").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.tool.Rotate").performClick()
         composeRule.onNodeWithTag("editor.rotate").assertIsDisplayed()
         composeRule.onNodeWithTag("editor.reset").assertIsDisplayed()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("editor.page-image").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("editor.rotate").performClick()
-        composeRule.onNodeWithContentDescription("Page 1 image, rotated 90 degrees").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Page 1 image, rotated 90 degrees, grayscale mode").assertIsDisplayed()
         composeRule.onNodeWithTag("editor.reset").performClick()
-        composeRule.onNodeWithContentDescription("Page 1 image, rotated 0 degrees").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Page 1 image, rotated 0 degrees, original mode").assertIsDisplayed()
 
         // Editor controls are persistent content, not auto-hidden navigation chrome.
         Thread.sleep(3_100)
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("editor.tool.Rotate").assertIsDisplayed()
         composeRule.onNodeWithTag("editor.rotate").assertIsDisplayed()
         composeRule.onNodeWithTag("editor.reset").assertIsDisplayed()
     }
