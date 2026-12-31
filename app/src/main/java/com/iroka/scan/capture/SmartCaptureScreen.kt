@@ -73,7 +73,7 @@ fun SmartCaptureScreen(onMessage: (String) -> Unit) {
     val restoredSession = remember(sessionRepository) { sessionRepository.restore() }
     val session = remember(sessionRepository) { MultiPageSession(restoredSession.pages) }
     var workspaceRoute by rememberSaveable {
-        mutableStateOf(if (restoredSession.pages.isNotEmpty()) "PAGE_LIST" else "CAMERA")
+        mutableStateOf(if (restoredSession.pendingPage != null) "CAMERA" else if (restoredSession.pages.isNotEmpty()) "PAGE_LIST" else "CAMERA")
     }
     val autoCaptureFlag = remember { AtomicBoolean(true) }
     val autoCaptureGate = remember { AutoCaptureGate() }

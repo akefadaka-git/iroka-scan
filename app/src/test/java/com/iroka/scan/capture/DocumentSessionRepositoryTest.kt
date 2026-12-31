@@ -45,6 +45,26 @@ class DocumentSessionRepositoryTest {
         assertEquals(approved.id, restored.pendingRetakeTarget)
     }
 
+    @Test fun truncatedPageRecordDoesNotPartiallyRestoreSession() {
+        val store = MemoryStore().apply {
+            value = "schema=1\npage.count=1\npage.0.id=only-an-id"
+        }
+        assertEquals(DocumentSessionSnapshot(), DocumentSessionRepository(store).restore())
+    }
+
+    @Test fun savingCompletedSessionClearsPreviouslyPendingCapture() {
+        val store = MemoryStore()
+        val pending = CapturedPage(originalPath = "/private/captures/pending.jpg", geometry = null)
+        val repository = DocumentSessionRepository(store)
+        repository.save(emptyList(), pending, null)
+        val approved = CapturedPage(originalPath = "/private/captures/approved.jpg", geometry = null)
+        repository.save(listOf(approved), null, null)
+        val restored = DocumentSessionRepository(store).restore()
+        assertEquals(listOf(approved), restored.pages)
+        assertNull(restored.pendingPage)
+        assertNull(restored.pendingRetakeTarget)
+    }
+
     @Test fun corruptOrUnknownSnapshotsRestoreAsAnEmptySession() {
         val store = MemoryStore().apply { value = "schema=999\npage.count=1" }
         assertEquals(DocumentSessionSnapshot(), DocumentSessionRepository(store).restore())

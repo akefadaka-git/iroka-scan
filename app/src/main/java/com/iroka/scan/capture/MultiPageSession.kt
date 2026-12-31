@@ -10,8 +10,7 @@ data class CapturedPage(
 )
 
 class MultiPageSession(initialPages: List<CapturedPage> = emptyList()) {
-    init { mutablePages.addAll(initialPages) }
-    private val mutablePages = mutableListOf<CapturedPage>()
+    private val mutablePages = initialPages.toMutableList()
     val pages: List<CapturedPage> get() = mutablePages.toList()
     fun add(page: CapturedPage) { mutablePages.add(page) }
     fun delete(id: String): Boolean = mutablePages.removeAll { it.id == id }

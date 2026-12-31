@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MultiPageSessionTest {
+    @Test fun constructorRestoresOrderedPagesFromPersistedSnapshot() {
+        val first = CapturedPage(originalPath = "first.jpg", geometry = null)
+        val second = CapturedPage(originalPath = "second.jpg", geometry = null)
+        val restored = MultiPageSession(listOf(first, second))
+        assertEquals(listOf(first, second), restored.pages)
+    }
+
     @Test fun resetRotationRestoresOriginalOrientationAndPreservesSource() {
         val session = MultiPageSession()
         val page = CapturedPage(originalPath = "immutable-original.jpg", geometry = null)
