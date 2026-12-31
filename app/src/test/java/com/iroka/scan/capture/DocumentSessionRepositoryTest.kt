@@ -45,6 +45,13 @@ class DocumentSessionRepositoryTest {
         assertEquals(approved.id, restored.pendingRetakeTarget)
     }
 
+    @Test fun persistsBrightnessContrastAndColorModeAcrossRepositoryRecreation() {
+        val store = MemoryStore()
+        val page = CapturedPage(originalPath = "/private/captures/original.jpg", geometry = null, rotationDegrees = 90, brightness = 24f, contrast = 1.4f, colorMode = "grayscale")
+        DocumentSessionRepository(store).save(listOf(page), null, null)
+        assertEquals(page, DocumentSessionRepository(store).restore().pages.single())
+    }
+
     @Test fun truncatedPageRecordDoesNotPartiallyRestoreSession() {
         val store = MemoryStore().apply {
             value = "schema=1\npage.count=1\npage.0.id=only-an-id"
