@@ -244,36 +244,48 @@ fun IrokaScanApp() {
                     }
                 },
                 bottomBar = {
-                    if (LocalConfiguration.current.screenWidthDp < 600 && selected != AppDestination.SCAN) {
-                        NavigationBar {
-                            AppDestination.entries.forEach { destination ->
-                                NavigationBarItem(
-                                    selected = selected == destination,
-                                    onClick = { navigate(destination) },
-                                    icon = { Icon(destination.icon, contentDescription = destination.description) },
-                                    label = {
-                                        Text(
-                                            text = if (destination == AppDestination.DOCUMENTS) "Docs" else destination.label,
-                                            maxLines = 1,
-                                            fontSize = 10.sp,
-                                            letterSpacing = (-0.25).sp,
+                    if (selected != AppDestination.SCAN) {
+                        val compactLayout = LocalConfiguration.current.screenWidthDp < 600
+                        val showScanAction = selected == AppDestination.HOME ||
+                            selected == AppDestination.DOCUMENTS
+                        Column {
+                            if (showScanAction) {
+                                Surface(color = MaterialTheme.colorScheme.surface) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.End,
+                                    ) {
+                                        ExtendedFloatingActionButton(
+                                            onClick = { navigate(AppDestination.SCAN) },
+                                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                                            text = { Text("Scan document") },
                                         )
-                                    },
-                                )
+                                    }
+                                }
+                            }
+                            if (compactLayout) {
+                                NavigationBar {
+                                    AppDestination.entries.forEach { destination ->
+                                        NavigationBarItem(
+                                            selected = selected == destination,
+                                            onClick = { navigate(destination) },
+                                            icon = { Icon(destination.icon, contentDescription = destination.description) },
+                                            label = {
+                                                Text(
+                                                    text = if (destination == AppDestination.DOCUMENTS) "Docs" else destination.label,
+                                                    maxLines = 1,
+                                                    fontSize = 10.sp,
+                                                    letterSpacing = (-0.25).sp,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                floatingActionButton = {
-                    if (selected == AppDestination.HOME || selected == AppDestination.DOCUMENTS) {
-                        ExtendedFloatingActionButton(
-                            onClick = { navigate(AppDestination.SCAN) },
-                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Scan document") },
-                        )
-                    }
-                },
                 containerColor = MaterialTheme.colorScheme.background,
             ) { innerPadding ->
                 BoxWithConstraints(
