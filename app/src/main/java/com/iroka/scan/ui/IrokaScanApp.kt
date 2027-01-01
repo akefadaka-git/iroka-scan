@@ -251,7 +251,14 @@ fun IrokaScanApp() {
                                     selected = selected == destination,
                                     onClick = { navigate(destination) },
                                     icon = { Icon(destination.icon, contentDescription = destination.description) },
-                                    label = { Text(destination.label, maxLines = 1) },
+                                    label = {
+                                        Text(
+                                            text = if (destination == AppDestination.DOCUMENTS) "Docs" else destination.label,
+                                            maxLines = 1,
+                                            fontSize = 10.sp,
+                                            letterSpacing = (-0.25).sp,
+                                        )
+                                    },
                                 )
                             }
                         }

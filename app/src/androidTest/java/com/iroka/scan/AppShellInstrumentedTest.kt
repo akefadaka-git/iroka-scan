@@ -50,6 +50,7 @@ class AppShellInstrumentedTest {
             useUnmergedTree = true,
         ).assertIsDisplayed()
         composeRule.onNodeWithText("Open scan workspace", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Docs", useUnmergedTree = true).assertIsDisplayed()
         // Both the app-bar and drawer brand marks are intentional. The drawer is
         // off-screen while closed, but remains composed and accessible in the tree.
         val brandMarks = composeRule.onAllNodesWithContentDescription("IROKA SCAN logo")
