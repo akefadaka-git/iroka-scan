@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +57,31 @@ class AppShellInstrumentedTest {
         val brandMarks = composeRule.onAllNodesWithContentDescription("IROKA SCAN logo")
         brandMarks.assertCountEquals(2)
         brandMarks[0].assertIsDisplayed()
+    }
+
+    @Test
+    fun floatingScanActionDoesNotCoverHomeContent() {
+        enterWorkspace()
+        val statusText = composeRule.onNodeWithText(
+            "IROKA SCAN is designed offline-first. Optional connected intelligence will remain under your control.",
+            useUnmergedTree = true,
+        )
+        statusText.performScrollTo()
+        statusText.assertIsDisplayed()
+
+        val statusBounds = statusText.fetchSemanticsNode().boundsInRoot
+        val scanActionBounds = composeRule.onNodeWithText(
+            "Scan document",
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
+
+        val overlaps = statusBounds.left < scanActionBounds.right &&
+            statusBounds.right > scanActionBounds.left &&
+            statusBounds.top < scanActionBounds.bottom &&
+            statusBounds.bottom > scanActionBounds.top
+        assert(!overlaps) {
+            "The reserved Scan action area overlaps Home content: content=$statusBounds, action=$scanActionBounds"
+        }
     }
 
     @Test
