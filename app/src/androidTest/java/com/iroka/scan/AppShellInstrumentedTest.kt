@@ -69,7 +69,7 @@ class AppShellInstrumentedTest {
         // Home uses LazyColumn, so first bring the StatusPanel item into composition
         // through its title before querying the body text inside that item.
         composeRule.onNodeWithTag("home.content").performScrollToNode(
-            hasText("Built around local control"),
+            hasText("IROKA SCAN is designed offline-first. Optional connected intelligence will remain under your control."),
         )
         val statusTitle = composeRule.onNodeWithText(
             "Built around local control",
