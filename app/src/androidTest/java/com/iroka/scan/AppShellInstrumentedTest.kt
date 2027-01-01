@@ -2,6 +2,9 @@ package com.iroka.scan
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -65,11 +68,13 @@ class AppShellInstrumentedTest {
         enterWorkspace()
         // Home uses LazyColumn, so first bring the StatusPanel item into composition
         // through its title before querying the body text inside that item.
+        composeRule.onNodeWithTag("home.content").performScrollToNode(
+            hasText("Built around local control"),
+        )
         val statusTitle = composeRule.onNodeWithText(
             "Built around local control",
             useUnmergedTree = true,
         )
-        statusTitle.performScrollTo()
         statusTitle.assertIsDisplayed()
 
         val statusText = composeRule.onNodeWithText(
