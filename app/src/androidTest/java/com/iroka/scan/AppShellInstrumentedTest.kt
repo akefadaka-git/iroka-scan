@@ -63,13 +63,20 @@ class AppShellInstrumentedTest {
     @Test
     fun floatingScanActionDoesNotCoverHomeContent() {
         enterWorkspace()
+        // Home uses LazyColumn, so first bring the StatusPanel item into composition
+        // through its title before querying the body text inside that item.
+        val statusTitle = composeRule.onNodeWithText(
+            "Built around local control",
+            useUnmergedTree = true,
+        )
+        statusTitle.performScrollTo()
+        statusTitle.assertIsDisplayed()
+
         val statusText = composeRule.onNodeWithText(
             "IROKA SCAN is designed offline-first. Optional connected intelligence will remain under your control.",
             useUnmergedTree = true,
         )
-        statusText.performScrollTo()
         statusText.assertIsDisplayed()
-
         val statusBounds = statusText.fetchSemanticsNode().boundsInRoot
         val scanActionBounds = composeRule.onNodeWithText(
             "Scan document",
