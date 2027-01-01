@@ -2,7 +2,6 @@ package com.iroka.scan
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -51,7 +50,7 @@ class AppShellInstrumentedTest {
             useUnmergedTree = true,
         ).assertIsDisplayed()
         composeRule.onNodeWithText("Open scan workspace", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onAllNodesWithContentDescription("IROKA SCAN logo").assertCountEquals(1)
+        // Both the app-bar and drawer brand marks are intentional. The drawer is\n        // off-screen while closed, but remains composed and accessible in the tree.\n        val brandMarks = composeRule.onAllNodesWithContentDescription("IROKA SCAN logo")\n        brandMarks.assertCountEquals(2)\n        brandMarks[0].assertIsDisplayed()
     }
 
     @Test
