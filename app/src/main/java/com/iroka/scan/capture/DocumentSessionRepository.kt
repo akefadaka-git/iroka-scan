@@ -52,7 +52,7 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
 
     private fun encode(snapshot: DocumentSessionSnapshot): String {
         val properties = Properties()
-        properties.setProperty("schema", "2")
+        properties.setProperty("schema", "3")
         properties.setProperty("page.count", snapshot.pages.size.toString())
         snapshot.pages.forEachIndexed { index, page -> writePage(properties, "page.$index", page) }
         properties.setProperty("pending.present", (snapshot.pendingPage != null).toString())
@@ -64,7 +64,7 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
     private fun decode(encoded: String): DocumentSessionSnapshot {
         val properties = Properties().apply { load(StringReader(encoded)) }
         val schema = properties.getProperty("schema")?.toIntOrNull()
-        require(schema == 1 || schema == 2) { "Unsupported document session schema" }
+        require(schema != null && schema in 1..3) { "Unsupported document session schema" }
         val count = properties.getProperty("page.count")?.toIntOrNull() ?: 0
         require(count in 0..10_000) { "Invalid page count" }
         val pages = (0 until count).map { readPage(properties, "page.$it") }
@@ -79,6 +79,12 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
         properties.setProperty("$prefix.brightness", page.brightness.toString())
         properties.setProperty("$prefix.contrast", page.contrast.toString())
         properties.setProperty("$prefix.colorMode", page.colorMode)
+        properties.setProperty("$prefix.crop.left", page.cropRect.left.toString())
+        properties.setProperty("$prefix.crop.top", page.cropRect.top.toString())
+        properties.setProperty("$prefix.crop.right", page.cropRect.right.toString())
+        properties.setProperty("$prefix.crop.bottom", page.cropRect.bottom.toString())
+        properties.setProperty("$prefix.paperSize", page.paperSize)
+        properties.setProperty("$prefix.outputScalePercent", page.outputScalePercent.toString())
         val quad = page.geometry
         properties.setProperty("$prefix.geometry.present", (quad != null).toString())
         if (quad != null) {
@@ -98,7 +104,19 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
         val brightness = properties.getProperty("$prefix.brightness")?.toFloatOrNull() ?: 0f
         val contrast = properties.getProperty("$prefix.contrast")?.toFloatOrNull() ?: 1f
         val colorMode = properties.getProperty("$prefix.colorMode") ?: "original"
+        val cropRect = CropRect(
+            left = properties.getProperty("$prefix.crop.left")?.toFloatOrNull() ?: 0f,
+            top = properties.getProperty("$prefix.crop.top")?.toFloatOrNull() ?: 0f,
+            right = properties.getProperty("$prefix.crop.right")?.toFloatOrNull() ?: 1f,
+            bottom = properties.getProperty("$prefix.crop.bottom")?.toFloatOrNull() ?: 1f,
+        )
+        val paperSize = properties.getProperty("$prefix.paperSize") ?: "original"
+        val outputScalePercent = properties.getProperty("$prefix.outputScalePercent")?.toIntOrNull() ?: 100
         require(rotation in setOf(0, 90, 180, 270)) { "Invalid page rotation" }
+        require(brightness in -100f..100f && contrast in 0.5f..2f) { "Invalid image adjustment" }
+        require(colorMode in setOf("original", "grayscale", "black_white")) { "Invalid color mode" }
+        require(paperSize in MultiPageSession.PAPER_SIZES) { "Invalid paper size" }
+        require(outputScalePercent in 25..100 && outputScalePercent % 25 == 0) { "Invalid output scale" }
         val geometry = if (properties.getProperty("$prefix.geometry.present") == "true") {
             fun point(index: Int) = NormalizedPoint(
                 requireNotNull(properties.getProperty("$prefix.geometry.$index.x")).toFloat(),
@@ -107,6 +125,17 @@ class DocumentSessionRepository(private val store: SessionSnapshotStore) {
             DocumentQuad(point(0), point(1), point(2), point(3),
                 requireNotNull(properties.getProperty("$prefix.geometry.confidence")).toFloat())
         } else null
-        return CapturedPage(id = id, originalPath = path, geometry = geometry, rotationDegrees = rotation, brightness = brightness, contrast = contrast, colorMode = colorMode)
+        return CapturedPage(
+            id = id,
+            originalPath = path,
+            geometry = geometry,
+            rotationDegrees = rotation,
+            brightness = brightness,
+            contrast = contrast,
+            colorMode = colorMode,
+            cropRect = cropRect,
+            paperSize = paperSize,
+            outputScalePercent = outputScalePercent,
+        )
     }
 }
