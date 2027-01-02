@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun HomeScreen(
@@ -44,8 +45,8 @@ fun HomeScreen(
     onMessage: (String) -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+        modifier = Modifier.fillMaxSize().testTag("home.content"),
+        contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -165,7 +166,7 @@ fun DocumentsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -327,57 +328,197 @@ fun SettingsScreen(
     onThemeChoice: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showTutorial by rememberSaveable { mutableStateOf(false) }
+    if (showAbout) {
+        AboutScreen(onBack = { showAbout = false })
+        return
+    }
+    if (showTutorial) {
+        TutorialScreen(onBack = { showTutorial = false })
+        return
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(
-                "Shape your workspace and control connected capabilities.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Settings & personalization", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Make your workspace feel like yours.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         item {
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Choose how IROKA SCAN looks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
-                            FilterChip(
-                                selected = themeChoice == value,
-                                onClick = { onThemeChoice(value) },
-                                label = { Text(label) },
-                            )
+                    SectionHeading("Visual themes", "Eight coordinated palettes. Theme changes apply across the workspace.")
+                    val themes = listOf(
+                        "system" to "System", "light" to "Light", "dark" to "Dark",
+                        "neon" to "Neon", "futuristic" to "Futuristic", "aurora" to "Aurora",
+                        "warm" to "Warm", "srgb" to "sRGB Studio",
+                    )
+                    themes.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (value, label) ->
+                                FilterChip(
+                                    modifier = Modifier.weight(1f),
+                                    selected = themeChoice == value,
+                                    onClick = { onThemeChoice(value) },
+                                    label = { Text(label, maxLines = 1) },
+                                )
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    Text(
+                        "Neon and Futuristic use high-contrast dark surfaces; Warm uses an ember palette; sRGB Studio favors restrained, color-managed neutrals.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        item {
+            FeatureCard("Guided tutorial", "Learn capture, page review, document organization, and privacy controls.", "✦", onClick = { showTutorial = true })
+        }
+        item {
+            FeatureCard("About IROKA SCAN", "Product overview, design principles, version details, and capability status.", "ⓘ", onClick = { showAbout = true })
+        }
+        item { FeatureCard("Language", "English is active. Amharic-first localization is on the product roadmap.", "文") { onMessage("Language selection will be added with localization support.") } }
+        item { FeatureCard("AI and IROKA connection", "Local-first operation with optional, consent-controlled connected intelligence.", "✧") { onMessage("AI provider configuration is not active in this build.") } }
+        item { FeatureCard("Privacy and security", "Review permissions, vault status, and data controls.", "◇") { onMessage("Privacy controls will be expanded with the security milestone.") } }
+        item {
+            Text("Icon system", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("IROKA SCAN includes the Material Icons Extended vector catalogue (1,000+ glyphs) for consistent, scalable interface iconography.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("‹  Settings") }
+                Spacer(Modifier.weight(1f))
+                StatusPill("ABOUT")
+            }
+        }
+        item {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(76.dp)) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text("IS", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    Text("IROKA SCAN", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                    Text("Your documents, in focus.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Version 0.1.0 • Early access build", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item { FeatureCard("Purpose-built document workspace", "Capture pages, review real photographs, and prepare documents through a focused, offline-first workflow.", "▣") }
+        item { FeatureCard("Privacy by design", "Camera access is used for scanning. Captured source JPEGs remain on-device in this build; remote document processing is not enabled.", "◈") }
+        item { FeatureCard("Modular by design", "A reusable Compose component system, adaptive layouts, vector iconography, and selectable visual themes provide a consistent foundation.", "✧") }
+        item {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Capability status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    StatusPill("CAPTURE + PAGE REVIEW IN PROGRESS")
+                    Text("Page editing tools, durable document library, OCR, PDF export, and encrypted vault features are separate milestones and are not represented as active here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Text("Developed by Akefa Ayele Daka", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Built with care for clear, accessible, user-controlled document workflows.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun TutorialScreen(onBack: () -> Unit) {
+    val lessons = listOf(
+        Triple("01 · Capture", "Place one page on a contrasting, flat surface. Keep all four edges visible and steady until the detector confirms readiness.", "▣"),
+        Triple("02 · Automatic capture", "When the boundary is stable and the image-quality checks pass, IROKA SCAN captures a high-quality photograph. Manual capture remains available.", "◎"),
+        Triple("03 · Review pages", "The newest saved JPEG appears in the preview. Select another page from its thumbnail, then retake, rotate, reorder, or delete it.", "▤"),
+        Triple("04 · Continue carefully", "Open the page editor entry to inspect the selected source image. Crop, perspective correction, OCR, and export tools are future milestones.", "✧"),
+        Triple("05 · Privacy", "This build keeps capture files on the device. The vault and remote AI processing are not active; do not treat placeholder screens as security features.", "◇"),
+    )
+    var selected by rememberSaveable { mutableStateOf(0) }
+    val lesson = lessons[selected]
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item { TextButton(onClick = onBack) { Text("‹  Settings") } }
+        item {
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("IROKA SCAN · QUICK START", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(lesson.third, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(lesson.first, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(lesson.second, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        lessons.indices.forEach { index ->
+                            Surface(
+                                modifier = Modifier.weight(1f).height(5.dp),
+                                color = if (index <= selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                shape = CircleShape,
+                            ) {}
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { selected = (selected - 1).coerceAtLeast(0) }, enabled = selected > 0, modifier = Modifier.weight(1f)) { Text("Back") }
+                        Button(onClick = { if (selected == lessons.lastIndex) onBack() else selected++ }, modifier = Modifier.weight(1f)) {
+                            Text(if (selected == lessons.lastIndex) "Finish" else "Next")
                         }
                     }
                 }
             }
         }
-        item {
-            ToolCard("Language", "English is active. Amharic-first localization is part of the product roadmap.", "文") {
-                onMessage("Language selection will be added with localization support.")
+        item { Text("You can revisit this guide anytime from Settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun FeatureCard(
+    title: String,
+    subtitle: String,
+    glyph: String,
+    onClick: (() -> Unit)? = null,
+) {
+    val content: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(50.dp)) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    Text(glyph, fontSize = 24.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
             }
-        }
-        item {
-            ToolCard("AI and IROKA connection", "Local-first operation with optional, consent-controlled connected intelligence.", "✧") {
-                onMessage("AI provider configuration will be introduced in UI-11. No remote processing is active in this build.")
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        item {
-            ToolCard("Privacy and security", "Review permissions, vault status, and data controls.", "◇") {
-                onMessage("Privacy controls will be expanded with the security milestone.")
-            }
-        }
-        item {
-            ToolCard("About IROKA SCAN", "Application information, open-source notices, and diagnostics.", "ⓘ") {
-                onMessage("IROKA SCAN • Offline-first document workspace.")
-            }
+            if (onClick != null) Text("›", fontSize = 25.sp, color = MaterialTheme.colorScheme.primary)
         }
     }
+    if (onClick != null) ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
+    else ElevatedCard(Modifier.fillMaxWidth()) { content() }
 }
 
 @Composable

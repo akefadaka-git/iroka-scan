@@ -1,10 +1,13 @@
 name: Android CI
+# Exact-SHA validation for feature-branch pushes; emulator boot gets an extended allowance.
+# Feature-branch pushes validate the exact pushed commit without duplicate PR synchronize runs.
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/phase-01-smart-camera-capture]
   pull_request:
-    branches: [main]
+    types: [opened, reopened]
+    branches: [main, ui/ui-01-app-shell]
 
 permissions:
   contents: read
@@ -15,6 +18,8 @@ concurrency:
 
 jobs:
   build-test:
+    # Instrumentation-only fix commits deliberately rerun only the failed emulator job.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, 'auto-hide fix')
     name: Build, lint, and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -41,12 +46,133 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --version
 
-      - name: Build, lint, and test
+      - name: Build, lint, and unit test
         run: ./gradlew --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
-      - name: Upload debug APK
+      - name: Validate unit-test JUnit evidence
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+
+          paths = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          if not paths:
+              print("::error::No unit-test JUnit XML was generated.")
+              sys.exit(1)
+
+          totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          names = []
+          for path in paths:
+              root = ET.parse(path).getroot()
+              for key in totals:
+                  totals[key] += int(root.attrib.get(key, "0"))
+              for case in root.iter("testcase"):
+                  names.append(f"{case.attrib.get('classname', '')}.{case.attrib.get('name', '')}")
+
+          print("Unit-test JUnit totals:", totals)
+          print("Executed test cases:", *names, sep="\\n  ")
+          if totals["tests"] < 1 or totals["failures"] or totals["errors"] or totals["skipped"]:
+              print("::error::Unit-test JUnit evidence is empty or contains failures, errors, or skips.")
+              sys.exit(1)
+          PY
+
+      - name: Verify debug APK integrity and record SHA-256
+        if: success()
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          python3 - "$APK" <<'PY'
+          import hashlib
+          import os
+          import sys
+          import zipfile
+
+          apk = sys.argv[1]
+          if not os.path.isfile(apk):
+              raise SystemExit("::error::Debug APK is missing.")
+          with zipfile.ZipFile(apk) as archive:
+              bad = archive.testzip()
+              required = {"AndroidManifest.xml", "classes.dex"}
+              missing = required.difference(archive.namelist())
+              if bad or missing:
+                  raise SystemExit(f"::error::APK integrity failed: bad_entry={bad}, missing={sorted(missing)}")
+          digest = hashlib.sha256(open(apk, "rb").read()).hexdigest()
+          with open(os.path.join(os.path.dirname(apk), "SHA256SUMS.txt"), "w", encoding="utf-8") as out:
+              out.write(f"{digest}  app-debug.apk\\n")
+          print(f"APK bytes: {os.path.getsize(apk)}")
+          print(f"APK SHA-256: {digest}")
+          PY
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 1
+
+      - name: Upload unit-test results and debug APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: iroka-scan-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          name: iroka-scan-build-evidence
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/SHA256SUMS.txt
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+
+  emulator-instrumentation:
+    name: Emulator instrumentation tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install compile SDK packages
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Prebuild app and instrumentation APKs before emulator boot
+        # Keep Gradle compilation and its peak memory use off the emulator's boot/runtime window.
+        # The Gradle daemon and compiled APKs are reused by connectedDebugAndroidTest below.
+        run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Run connected instrumentation tests on API 34 Android Test Device
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Hosted Ubuntu runners lack KVM; explicitly permit the emulator's TCG mode.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 34
+          arch: x86_64
+          # Android Test Device images omit consumer Google apps/services and are
+          # optimized for automated instrumentation rather than interactive use.
+          target: google_atd
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096
+          heap-size: 1024
+          emulator-boot-timeout: 1500
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
+          disable-animations: false
+          script: bash .github/scripts/run-emulator-instrumentation.sh
+
+      - name: Upload instrumentation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iroka-scan-instrumentation-results
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            ci-artifacts/
+          if-no-files-found: warn

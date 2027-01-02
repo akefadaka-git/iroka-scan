@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,7 +72,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import com.iroka.scan.ui.navigation.AppDestination
 import com.iroka.scan.ui.screens.DocumentsScreen
 import com.iroka.scan.ui.screens.HomeScreen
-import com.iroka.scan.ui.screens.ScanScreen
+import com.iroka.scan.capture.SmartCaptureScreen
 import com.iroka.scan.ui.screens.SettingsScreen
 import com.iroka.scan.ui.screens.ToolsScreen
 import com.iroka.scan.ui.screens.VaultScreen
@@ -81,7 +83,12 @@ import kotlinx.coroutines.launch
 private enum class ThemeChoice(val storedValue: String, val label: String) {
     SYSTEM("system", "System"),
     LIGHT("light", "Light"),
-    DARK("dark", "Dark");
+    DARK("dark", "Dark"),
+    NEON("neon", "Neon"),
+    FUTURISTIC("futuristic", "Futuristic"),
+    AURORA("aurora", "Aurora"),
+    WARM("warm", "Warm"),
+    SRGB("srgb", "sRGB Studio");
 
     companion object {
         fun from(value: String?): ThemeChoice =
@@ -109,11 +116,11 @@ fun IrokaScanApp() {
 
     val darkTheme = when (themeChoice) {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
-        ThemeChoice.LIGHT -> false
-        ThemeChoice.DARK -> true
+        ThemeChoice.LIGHT, ThemeChoice.WARM, ThemeChoice.SRGB -> false
+        ThemeChoice.DARK, ThemeChoice.NEON, ThemeChoice.FUTURISTIC, ThemeChoice.AURORA -> true
     }
 
-    IrokaScanTheme(darkTheme = darkTheme) {
+    IrokaScanTheme(themeChoice = themeChoice.storedValue, systemDarkTheme = darkTheme) {
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
@@ -150,15 +157,19 @@ fun IrokaScanApp() {
 
         ModalNavigationDrawer(
             drawerState = drawerState,
+            gesturesEnabled = selected != AppDestination.SCAN,
             drawerContent = {
                 ModalDrawerSheet {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text(
-                            text = "IROKA SCAN",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BrandMark(Modifier.size(42.dp).semantics { contentDescription = "IROKA SCAN logo" })
+                            Text(
+                                text = "IROKA SCAN",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "Your document workspace",
@@ -187,19 +198,23 @@ fun IrokaScanApp() {
         ) {
             Scaffold(
                 topBar = {
+                    if (selected != AppDestination.SCAN) {
                     TopAppBar(
                         title = {
-                            Column {
-                                Text(
-                                    text = "IROKA SCAN",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = selected.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BrandMark(Modifier.size(32.dp).semantics { contentDescription = "IROKA SCAN logo" })
+                                Column {
+                                    Text(
+                                        text = "IROKA SCAN",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = selected.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         },
                         navigationIcon = {
@@ -226,31 +241,51 @@ fun IrokaScanApp() {
                             containerColor = MaterialTheme.colorScheme.surface,
                         ),
                     )
+                    }
                 },
                 bottomBar = {
-                    if (LocalConfiguration.current.screenWidthDp < 600) {
-                        NavigationBar {
-                            AppDestination.entries.forEach { destination ->
-                                NavigationBarItem(
-                                    selected = selected == destination,
-                                    onClick = { navigate(destination) },
-                                    icon = { Icon(destination.icon, contentDescription = destination.description) },
-                                    label = { Text(destination.label, maxLines = 1) },
-                                )
+                    if (selected != AppDestination.SCAN) {
+                        val compactLayout = LocalConfiguration.current.screenWidthDp < 600
+                        val showScanAction = selected == AppDestination.HOME ||
+                            selected == AppDestination.DOCUMENTS
+                        Column {
+                            if (showScanAction) {
+                                Surface(color = MaterialTheme.colorScheme.surface) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.End,
+                                    ) {
+                                        ExtendedFloatingActionButton(
+                                            onClick = { navigate(AppDestination.SCAN) },
+                                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                                            text = { Text("Scan document") },
+                                        )
+                                    }
+                                }
+                            }
+                            if (compactLayout) {
+                                NavigationBar {
+                                    AppDestination.entries.forEach { destination ->
+                                        NavigationBarItem(
+                                            selected = selected == destination,
+                                            onClick = { navigate(destination) },
+                                            icon = { Icon(destination.icon, contentDescription = destination.description) },
+                                            label = {
+                                                Text(
+                                                    text = if (destination == AppDestination.DOCUMENTS) "Docs" else destination.label,
+                                                    maxLines = 1,
+                                                    fontSize = 10.sp,
+                                                    letterSpacing = (-0.25).sp,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                floatingActionButton = {
-                    if (selected == AppDestination.HOME || selected == AppDestination.DOCUMENTS) {
-                        ExtendedFloatingActionButton(
-                            onClick = { navigate(AppDestination.SCAN) },
-                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                            text = { Text("Scan document") },
-                        )
-                    }
-                },
                 containerColor = MaterialTheme.colorScheme.background,
             ) { innerPadding ->
                 BoxWithConstraints(
@@ -258,7 +293,7 @@ fun IrokaScanApp() {
                 ) {
                     val wideLayout = maxWidth >= 600.dp
                     Row(Modifier.fillMaxSize()) {
-                        if (wideLayout) {
+                        if (wideLayout && selected != AppDestination.SCAN) {
                             NavigationRail {
                                 AppDestination.entries.forEach { destination ->
                                     NavigationRailItem(
@@ -278,7 +313,7 @@ fun IrokaScanApp() {
                                     onTools = { navigate(AppDestination.TOOLS) },
                                     onMessage = showMessage,
                                 )
-                                AppDestination.SCAN -> ScanScreen(onMessage = showMessage)
+                                AppDestination.SCAN -> SmartCaptureScreen(onMessage = showMessage)
                                 AppDestination.DOCUMENTS -> DocumentsScreen(
                                     onScan = { navigate(AppDestination.SCAN) },
                                     onMessage = showMessage,
