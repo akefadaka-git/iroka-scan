@@ -826,6 +826,34 @@ private fun pageColorFilter(page: CapturedPage): androidx.compose.ui.graphics.Co
     return androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix)
 }
 
+private fun paperAspectRatio(size: String, bitmap: Bitmap?): Float {
+    val portrait = when (size) {
+        "A3", "A4", "A5", "A6", "B5" -> 0.7071f
+        "Letter" -> 8.5f / 11f
+        "Legal" -> 8.5f / 14f
+        "Tabloid" -> 11f / 17f
+        else -> bitmap?.let { it.width.toFloat() / it.height.toFloat() } ?: 0.7071f
+    }
+    return portrait.coerceIn(0.4f, 1.6f)
+}
+
+@Composable
+private fun rememberCroppedBitmap(path: String, crop: CropRect, maxDimension: Int): State<Bitmap?> {
+    return produceState<Bitmap?>(initialValue = null, key1 = path, key2 = crop, key3 = maxDimension) {
+        value = withContext(Dispatchers.IO) {
+            val source = decodeSampledBitmap(path, maxDimension) ?: return@withContext null
+            if (crop == CropRect()) return@withContext source
+            val left = (crop.left * source.width).toInt().coerceIn(0, source.width - 1)
+            val top = (crop.top * source.height).toInt().coerceIn(0, source.height - 1)
+            val right = (crop.right * source.width).toInt().coerceIn(left + 1, source.width)
+            val bottom = (crop.bottom * source.height).toInt().coerceIn(top + 1, source.height)
+            val cropped = Bitmap.createBitmap(source, left, top, right - left, bottom - top)
+            source.recycle()
+            cropped
+        }
+    }
+}
+
 @Composable
 fun PageEditorEntryScreen(
     page: CapturedPage,
@@ -833,34 +861,45 @@ fun PageEditorEntryScreen(
     onBack: () -> Unit,
     onUpdate: (CapturedPage) -> Unit,
 ) {
-    val bitmap by rememberSampledBitmap(page.originalPath, 2200)
+    val bitmap by rememberCroppedBitmap(page.originalPath, page.cropRect, 2200)
+    DisposableEffect(bitmap) {
+        onDispose { bitmap?.takeUnless { it.isRecycled }?.recycle() }
+    }
     var activeTool by rememberSaveable(page.id) { mutableStateOf("Adjust") }
+    val basePaperRatio = paperAspectRatio(page.paperSize, bitmap)
+    val paperRatio = if (page.rotationDegrees == 90 || page.rotationDegrees == 270) 1f / basePaperRatio else basePaperRatio
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Surface(Modifier.fillMaxWidth(), color = Color(0xFF111827)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("← Pages", color = Color.White) }
                 Column(Modifier.weight(1f)) {
                     Text("Editor · Page $pageNumber", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text("Non-destructive edits · original preserved", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall)
+                    Text("Live preview · original image preserved", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF090D16)), contentAlignment = Alignment.Center) {
             if (bitmap != null) {
-                Image(
-                    bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = "Page $pageNumber image, rotated ${page.rotationDegrees} degrees, ${page.colorMode} mode",
-                    modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }.testTag("editor.page-image"),
-                    contentScale = ContentScale.Fit,
-                    colorFilter = pageColorFilter(page),
-                )
+                Surface(
+                    modifier = Modifier.fillMaxHeight(0.92f).aspectRatio(paperRatio),
+                    color = Color.White,
+                    shadowElevation = 8.dp,
+                ) {
+                    Image(
+                        bitmap = bitmap!!.asImageBitmap(),
+                        contentDescription = "Page $pageNumber image, rotated ${page.rotationDegrees} degrees, ${page.colorMode} mode",
+                        modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer { rotationZ = page.rotationDegrees.toFloat() }.testTag("editor.page-image"),
+                        contentScale = ContentScale.Fit,
+                        colorFilter = pageColorFilter(page),
+                    )
+                }
             } else Text("Loading captured photograph…", color = Color.White)
         }
-        Surface(Modifier.fillMaxWidth().heightIn(max = 236.dp), color = Color(0xFF111827)) {
+        Surface(Modifier.fillMaxWidth().heightIn(max = 260.dp), color = Color(0xFF111827)) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("EDIT TOOLS", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.82f))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Adjust", "Color", "Rotate").forEach { tool ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Adjust", "Color", "Crop", "Paper", "Resize", "Rotate", "Advanced").forEach { tool ->
                         FilterChip(selected = activeTool == tool, onClick = { activeTool = tool }, label = { Text(tool) }, modifier = Modifier.testTag("editor.tool.$tool"))
                     }
                 }
@@ -871,18 +910,73 @@ fun PageEditorEntryScreen(
                         Text("Contrast  ·  ${"%.2f".format(java.util.Locale.ROOT, page.contrast)}×", color = Color.White, style = MaterialTheme.typography.labelMedium)
                         Slider(value = page.contrast, onValueChange = { onUpdate(page.copy(contrast = it)) }, valueRange = 0.5f..2f, modifier = Modifier.fillMaxWidth().testTag("editor.contrast"))
                     }
-                    "Color" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    "Color" -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = page.colorMode == "original", onClick = { onUpdate(page.copy(colorMode = "original")) }, label = { Text("Original") }, modifier = Modifier.testTag("editor.mode.original"))
                         FilterChip(selected = page.colorMode == "grayscale", onClick = { onUpdate(page.copy(colorMode = "grayscale")) }, label = { Text("Grayscale") }, modifier = Modifier.testTag("editor.mode.grayscale"))
                         FilterChip(selected = page.colorMode == "black_white", onClick = { onUpdate(page.copy(colorMode = "black_white")) }, label = { Text("B&W") }, modifier = Modifier.testTag("editor.mode.black-white"))
                     }
+                    "Crop" -> {
+                        Text("Crop bounds · live image preview", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Text("Left · ${(page.cropRect.left * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Slider(value = page.cropRect.left, onValueChange = {
+                            onUpdate(page.copy(cropRect = page.cropRect.copy(left = it.coerceAtMost(page.cropRect.right - 0.05f))))
+                        }, valueRange = 0f..0.95f, modifier = Modifier.fillMaxWidth().testTag("editor.crop.left"))
+                        Text("Top · ${(page.cropRect.top * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Slider(value = page.cropRect.top, onValueChange = {
+                            onUpdate(page.copy(cropRect = page.cropRect.copy(top = it.coerceAtMost(page.cropRect.bottom - 0.05f))))
+                        }, valueRange = 0f..0.95f, modifier = Modifier.fillMaxWidth().testTag("editor.crop.top"))
+                        Text("Right · ${(page.cropRect.right * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Slider(value = page.cropRect.right, onValueChange = {
+                            onUpdate(page.copy(cropRect = page.cropRect.copy(right = it.coerceAtLeast(page.cropRect.left + 0.05f))))
+                        }, valueRange = 0.05f..1f, modifier = Modifier.fillMaxWidth().testTag("editor.crop.right"))
+                        Text("Bottom · ${(page.cropRect.bottom * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Slider(value = page.cropRect.bottom, onValueChange = {
+                            onUpdate(page.copy(cropRect = page.cropRect.copy(bottom = it.coerceAtLeast(page.cropRect.top + 0.05f))))
+                        }, valueRange = 0.05f..1f, modifier = Modifier.fillMaxWidth().testTag("editor.crop.bottom"))
+                        Text("A minimum five-percent crop area is retained on each axis.", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
+                    }
+                    "Paper" -> {
+                        Text("Page format · preview canvas", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("original", "A3", "A4", "A5", "A6", "B5", "Letter", "Legal", "Tabloid").forEach { size ->
+                                FilterChip(
+                                    selected = page.paperSize == size,
+                                    onClick = { onUpdate(page.copy(paperSize = size)) },
+                                    label = { Text(if (size == "original") "Original" else size) },
+                                    modifier = Modifier.testTag("editor.paper.$size"),
+                                )
+                            }
+                        }
+                        Text("A-series, B5 and common US paper formats are supported.", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
+                    }
+                    "Resize" -> {
+                        Text("Output resolution · ${page.outputScalePercent}%", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(25, 50, 75, 100).forEach { scale ->
+                                FilterChip(
+                                    selected = page.outputScalePercent == scale,
+                                    onClick = { onUpdate(page.copy(outputScalePercent = scale)) },
+                                    label = { Text("$scale%") },
+                                    modifier = Modifier.testTag("editor.scale.$scale"),
+                                )
+                            }
+                        }
+                        Text("The original capture remains full resolution; this setting controls the rendered output scale.", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
+                    }
                     "Rotate" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onUpdate(page.copy(rotationDegrees = (page.rotationDegrees - 90).mod(360))) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.rotate-left")) { Text("Rotate left") }
                         OutlinedButton(onClick = { onUpdate(page.copy(rotationDegrees = (page.rotationDegrees + 90).mod(360))) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.rotate")) { Text("Rotate right") }
-                        OutlinedButton(onClick = { onUpdate(page.copy(rotationDegrees = 0, brightness = 0f, contrast = 1f, colorMode = "original")) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.reset")) { Text("Reset") }
+                        OutlinedButton(onClick = { onUpdate(page.copy(rotationDegrees = 0)) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor.reset-rotation")) { Text("Reset rotation") }
+                    }
+                    "Advanced" -> {
+                        Text("Restore the complete non-destructive edit recipe to the captured original.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = { onUpdate(page.copy(rotationDegrees = 0, brightness = 0f, contrast = 1f, colorMode = "original", cropRect = CropRect(), paperSize = "original", outputScalePercent = 100)) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor.reset-all"),
+                        ) { Text("Reset all edits") }
                     }
                 }
-                Text("Changes are saved as edit settings. The captured source file is never overwritten.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
+                Text("Edits are saved as metadata. The source photograph is never overwritten.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
             }
         }
     }

@@ -52,6 +52,19 @@ class DocumentSessionRepositoryTest {
         assertEquals(page, DocumentSessionRepository(store).restore().pages.single())
     }
 
+    @Test fun persistsCropPaperAndOutputScaleAcrossRepositoryRecreation() {
+        val store = MemoryStore()
+        val page = CapturedPage(
+            originalPath = "/private/captures/crop-source.jpg",
+            geometry = null,
+            cropRect = CropRect(0.08f, 0.12f, 0.92f, 0.88f),
+            paperSize = "A4",
+            outputScalePercent = 50,
+        )
+        DocumentSessionRepository(store).save(listOf(page), null, null)
+        assertEquals(page, DocumentSessionRepository(store).restore().pages.single())
+    }
+
     @Test fun truncatedPageRecordDoesNotPartiallyRestoreSession() {
         val store = MemoryStore().apply {
             value = "schema=1\npage.count=1\npage.0.id=only-an-id"

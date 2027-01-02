@@ -43,6 +43,19 @@ class MultiPageSessionTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { session.update(page.copy(contrast = 9f)) }
     }
 
+    @Test fun cropPaperAndOutputScaleAreValidatedAndUpdatedNonDestructively() {
+        val session = MultiPageSession()
+        val page = CapturedPage(originalPath = "immutable.jpg", geometry = null)
+        session.add(page)
+        val edited = page.copy(cropRect = CropRect(0.05f, 0.1f, 0.95f, 0.9f), paperSize = "A4", outputScalePercent = 50)
+        assertTrue(session.update(edited))
+        assertEquals(edited, session.pages.single())
+        assertEquals("immutable.jpg", session.pages.single().originalPath)
+        assertThrows(IllegalArgumentException::class.java) { CropRect(0f, 0f, 0.04f, 1f) }
+        assertThrows(IllegalArgumentException::class.java) { session.update(edited.copy(paperSize = "A7")) }
+        assertThrows(IllegalArgumentException::class.java) { session.update(edited.copy(outputScalePercent = 40)) }
+    }
+
     @Test fun supportsRetakeDeleteRotateAndReorder() {
         val session = MultiPageSession()
         val first = CapturedPage(originalPath="a.jpg",geometry=null)

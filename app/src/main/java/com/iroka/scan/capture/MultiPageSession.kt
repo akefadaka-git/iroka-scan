@@ -2,6 +2,21 @@ package com.iroka.scan.capture
 
 import java.util.UUID
 
+data class CropRect(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 1f,
+    val bottom: Float = 1f,
+) {
+    init {
+        require(left in 0f..0.95f && top in 0f..0.95f)
+        require(right in 0.05f..1f && bottom in 0.05f..1f)
+        require(right - left >= 0.05f && bottom - top >= 0.05f) {
+            "Crop must retain at least five percent of the source width and height"
+        }
+    }
+}
+
 data class CapturedPage(
     val id: String = UUID.randomUUID().toString(),
     val originalPath: String,
@@ -10,9 +25,15 @@ data class CapturedPage(
     val brightness: Float = 0f,
     val contrast: Float = 1f,
     val colorMode: String = "original",
+    val cropRect: CropRect = CropRect(),
+    val paperSize: String = "original",
+    val outputScalePercent: Int = 100,
 )
 
 class MultiPageSession(initialPages: List<CapturedPage> = emptyList()) {
+    companion object {
+        val PAPER_SIZES = setOf("original", "A3", "A4", "A5", "A6", "B5", "Letter", "Legal", "Tabloid")
+    }
     private val mutablePages = initialPages.toMutableList()
     val pages: List<CapturedPage> get() = mutablePages.toList()
     fun add(page: CapturedPage) { mutablePages.add(page) }
@@ -23,6 +44,8 @@ class MultiPageSession(initialPages: List<CapturedPage> = emptyList()) {
         require(page.brightness in -100f..100f)
         require(page.contrast in 0.5f..2f)
         require(page.colorMode in setOf("original", "grayscale", "black_white"))
+        require(page.paperSize in PAPER_SIZES)
+        require(page.outputScalePercent in 25..100 && page.outputScalePercent % 25 == 0)
         mutablePages[index] = page
         return true
     }

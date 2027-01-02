@@ -25,6 +25,36 @@ class PageEditorControlsInstrumentedTest {
     @After fun cleanUp() { sourceFile?.delete() }
 
     @Test
+    fun cropPaperResizeAndAdvancedResetControlsAreFunctional() {
+        val file = File.createTempFile("iroka-editor-source-", ".png")
+        sourceFile = file
+        val source = Bitmap.createBitmap(120, 160, Bitmap.Config.ARGB_8888)
+        FileOutputStream(file).use { source.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        source.recycle()
+
+        composeRule.setContent {
+            var page by remember { mutableStateOf(CapturedPage(originalPath = file.absolutePath, geometry = null)) }
+            MaterialTheme {
+                PageEditorEntryScreen(page = page, pageNumber = 1, onBack = {}, onUpdate = { page = it })
+            }
+        }
+        composeRule.onNodeWithTag("editor.tool.Crop").performClick()
+        composeRule.onNodeWithTag("editor.crop.left").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.crop.right").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.tool.Paper").performClick()
+        composeRule.onNodeWithTag("editor.paper.A4").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.paper.A4").performClick()
+        composeRule.onNodeWithTag("editor.tool.Resize").performClick()
+        composeRule.onNodeWithTag("editor.scale.50").performClick()
+        composeRule.onNodeWithTag("editor.tool.Advanced").performClick()
+        composeRule.onNodeWithTag("editor.reset-all").performClick()
+        composeRule.onNodeWithTag("editor.tool.Paper").performClick()
+        composeRule.onNodeWithTag("editor.paper.original").assertIsDisplayed()
+        composeRule.onNodeWithTag("editor.tool.Resize").performClick()
+        composeRule.onNodeWithTag("editor.scale.100").assertIsDisplayed()
+    }
+
+    @Test
     fun editorControlsStayVisibleAndRotateThenResetRenderedImage() {
         val file = File.createTempFile("iroka-editor-source-", ".png")
         sourceFile = file
